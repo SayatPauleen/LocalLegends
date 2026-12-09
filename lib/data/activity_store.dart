@@ -1,6 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-
 import '../models/dashboard_models.dart';
+import '../models/app_models.dart';
 
 /// Where a user's activity (points, supported places, mission progress,
 /// drafts) and the community stories are saved.
@@ -18,6 +18,12 @@ abstract class ActivityStore {
 
   /// Saves a new story and returns it with its real id.
   Future<Story> publishStory(Story story);
+
+   /// Live list of places. Empty until the `places` collection has documents.
+  Stream<List<Place>> watchPlaces();
+
+  /// One-time upload of the sample places.
+  Future<void> seedPlaces(List<Place> places);
 }
 
 /// Firestore layout:
@@ -36,6 +42,7 @@ class FirestoreActivityStore implements ActivityStore {
   Future<Map<String, dynamic>> loadActivity(String uid) async {
     final snap = await _activityDoc(uid).get();
     return snap.data() ?? <String, dynamic>{};
+
   }
 
   @override
@@ -60,6 +67,21 @@ class FirestoreActivityStore implements ActivityStore {
       'createdAt': FieldValue.serverTimestamp(),
     });
     return copyStoryWithId(story, ref.id);
+  }
+
+  @override
+  Stream<List<Place>> watchPlaces() => _db
+      .collection('places')
+      .snapshots()
+      .map((snap) => [for (final d in snap.docs) placeFromMap(d.id, d.data())]);
+
+  @override
+  Future<void> seedPlaces(List<Place> places) async {
+    final batch = _db.batch();
+    for (final p in places) {
+      batch.set(_db.collection('places').doc(p.id), placeToMap(p));
+    }
+    await batch.commit();
   }
 }
 
@@ -89,6 +111,12 @@ class MemoryActivityStore implements ActivityStore {
     _stories.insert(0, saved);
     return saved;
   }
+
+  @override
+  Stream<List<Place>> watchPlaces() => const Stream.empty();
+
+  @override
+  Future<void> seedPlaces(List<Place> places) async {}
 }
 
 Map<String, dynamic> storyToMap(Story s) => {
@@ -102,6 +130,30 @@ Map<String, dynamic> storyToMap(Story s) => {
       'whatMakesItSpecial': s.whatMakesItSpecial ?? '',
       'distanceKm': s.distanceKm,
     };
+
+Map<String, dynamic> placeToMap(Place p) => {
+      'name': p.name,
+      'category': p.category.name,
+      'blurb': p.blurb,
+      'lat': p.lat,
+      'lng': p.lng,
+      'distanceKm': p.distanceKm,
+      'storyCount': p.storyCount,
+    };
+
+Place placeFromMap(String id, Map<String, dynamic> m) => Place(
+      id: id,
+      name: m['name'] as String? ?? 'A local spot',
+      category: GemCategory.values.firstWhere(
+        (c) => c.name == m['category'],
+        orElse: () => GemCategory.smallBusiness,
+      ),
+      blurb: m['blurb'] as String? ?? '',
+      lat: (m['lat'] as num?)?.toDouble() ?? 0,
+      lng: (m['lng'] as num?)?.toDouble() ?? 0,
+      distanceKm: (m['distanceKm'] as num?)?.toDouble() ?? 0,
+      storyCount: (m['storyCount'] as num?)?.toInt() ?? 0,
+    );
 
 Story storyFromMap(String id, Map<String, dynamic> m) {
   final created = m['createdAt'];

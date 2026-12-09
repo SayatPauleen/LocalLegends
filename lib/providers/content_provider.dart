@@ -5,6 +5,7 @@ import '../data/sample_content_repository.dart';
 import '../data/sample_dashboard_repository.dart';
 import '../models/app_models.dart';
 import '../models/dashboard_models.dart';
+import 'dart:async';
 
 /// Shared state for every tab, so an action on one screen shows up on the
 /// others right away:
@@ -76,11 +77,18 @@ class ContentProvider extends ChangeNotifier {
     if (uid == _uid) return;
     _uid = uid;
     _resetUserState();
+    _placesSub?.cancel();
+    _placesSub = null;
     if (uid == null) {
-      Future.microtask(notifyListeners);
+      _places = const [];
     } else {
-      _loading = true;
-      Future.microtask(() => _load(uid));
+      _placesSub = _store.watchPlaces().listen(
+        (list) {
+          _places = list;
+          notifyListeners();
+        },
+        onError: (e) => debugPrint('Places sync failed: $e'),
+      );
     }
   }
 
@@ -134,9 +142,13 @@ class ContentProvider extends ChangeNotifier {
 
   // ------------------------------------------------------------- app content
 
-  List<Place> get places => _repo.places();
+  // Falls back to the sample data until Firestore has places.
+  List<Place> get places => _places.isEmpty ? _repo.places() : _places;
   List<TransformationCollection> get collections => _repo.collections();
   List<MissionClue> get missionClues => _seed.missionClues;
+
+  List<Place> _places = const [];
+  StreamSubscription<List<Place>>? _placesSub;
 
   Place? placeById(String? id) {
     if (id == null) return null;
@@ -556,4 +568,13 @@ class ContentProvider extends ChangeNotifier {
     final monday = DateTime(d.year, d.month, d.day).subtract(Duration(days: d.weekday - 1));
     return _dayKey(monday);
   }
+
+  @override
+  void dispose() {
+    _placesSub?.cancel();
+    super.dispose();
+  }
+
+  /// Run once, then remove the call.
+  Future<void> seedPlaces() => _store.seedPlaces(_repo.places());
 }
