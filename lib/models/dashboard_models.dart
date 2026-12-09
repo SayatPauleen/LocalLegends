@@ -66,12 +66,14 @@ class Story {
   final DateTime? createdAt;
 }
 
-/// A Mystery Mission clue (F-07).
+/// A Mystery Mission clue (F-07). [placeId] is the place the clue points
+/// to; its category sets the points (see ContentProvider.mysteryPointsFor).
 class MissionClue {
-  const MissionClue({required this.clue, required this.radiusKm});
+  const MissionClue({required this.clue, required this.radiusKm, this.placeId});
 
   final String clue;
   final double radiusKm;
+  final String? placeId;
 }
 
 /// Sample dashboard content: community stories and mystery clues.

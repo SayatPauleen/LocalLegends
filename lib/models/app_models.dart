@@ -153,8 +153,11 @@ class StoryDraft {
 
 /// Points earned from one action, shown in the "Mission completed" dialog.
 class MissionReward {
-  const MissionReward({required this.title, required this.points});
+  const MissionReward({required this.title, required this.points, this.completionId});
 
   final String title;
   final int points;
+
+  /// The saved completion this reward belongs to, e.g. `d3_2026-12-09`.
+  final String? completionId;
 }

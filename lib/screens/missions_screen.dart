@@ -105,6 +105,7 @@ class _MissionsScreenState extends State<MissionsScreen> {
             clue: content.currentClue?.clue,
             accepted: content.mysteryAccepted,
             doneToday: content.mysteryDoneToday,
+            points: content.currentMysteryPoints,
             onReveal: content.acceptMystery,
             onFound: () => finishMysteryMission(context),
           ),
@@ -132,6 +133,7 @@ class _MysteryCard extends StatelessWidget {
     required this.clue,
     required this.accepted,
     required this.doneToday,
+    required this.points,
     required this.onReveal,
     required this.onFound,
   });
@@ -139,6 +141,7 @@ class _MysteryCard extends StatelessWidget {
   final String? clue;
   final bool accepted;
   final bool doneToday;
+  final int points;
   final VoidCallback onReveal;
   final VoidCallback onFound;
 
@@ -153,7 +156,7 @@ class _MysteryCard extends StatelessWidget {
       subtitle = clue ?? 'Find the hidden spot.';
       action = TextButton(onPressed: onFound, child: const Text('I found it'));
     } else {
-      subtitle = 'A random spot nearby. Revealed when you accept. +${ContentProvider.mysteryPoints} pts';
+      subtitle = 'A random spot nearby. Revealed when you accept. +$points pts';
       action = TextButton(onPressed: onReveal, child: const Text('Reveal'));
     }
 

@@ -1,9 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:local_legends/data/activity_store.dart';
 import 'package:local_legends/models/app_models.dart';
 import 'package:local_legends/models/dashboard_models.dart';
 import 'package:local_legends/providers/content_provider.dart';
 import 'package:local_legends/providers/tab_navigator.dart';
+import 'package:local_legends/services/mystery_check.dart';
 
 /// Checks that the Home features are connected: one action updates points,
 /// missions, badges and the other tabs, and everything is saved.
@@ -22,6 +24,9 @@ void main() {
 
   Place place(ContentProvider c, GemCategory category) =>
       c.places.firstWhere((p) => p.category == category);
+
+  /// Standing right at a place.
+  LatLng at(Place p) => LatLng(p.lat, p.lng);
 
   setUp(() {
     store = MemoryActivityStore();
@@ -87,21 +92,140 @@ void main() {
     expect(c.dailyMissionsDone, 3);
   });
 
-  test('Mystery Mission: accept, find, +80 pts, done for today', () async {
+  test('Mystery Mission: accept, find, +60 pts for street food, done for today', () async {
     final c = await loggedIn();
     final clue = c.currentClue;
+    expect(c.currentCluePlace?.category, GemCategory.streetFood);
+    expect(c.currentMysteryPoints, 60);
     await c.acceptMystery();
     expect(c.mysteryAccepted, isTrue);
 
-    final rewards = await c.completeMystery(place(c, GemCategory.cultural));
-    expect(rewards.first.points, ContentProvider.mysteryPoints);
-    expect(c.points, ContentProvider.mysteryPoints);
+    final result = await c.completeMystery(userLocation: at(c.currentCluePlace!));
+    expect(result.check, MysteryCheck.ok);
+    expect(result.rewards.first.points, 60);
+    // It also checks in at the lomi stall (p1), which completes d1 (+50).
+    expect(c.checkedInToday('p1'), isTrue);
+    expect(result.rewards.map((r) => r.points), [60, 50]);
+    expect(c.points, 110);
     expect(c.mysteryDoneToday, isTrue);
+    // The card shows what was earned, not what the next clue is worth.
+    expect(c.currentMysteryPoints, 60);
     expect(c.currentClue, isNot(same(clue)));
     expect(c.badges.firstWhere((b) => b.icon == 'mystery').unlocked, isTrue);
 
     await c.acceptMystery(); // not again today
     expect(c.mysteryAccepted, isFalse);
+  });
+
+  test('mystery points follow the clue place: 60 / 80 / 100', () async {
+    expect(ContentProvider.mysteryPointsFor(GemCategory.streetFood), 60);
+    expect(ContentProvider.mysteryPointsFor(GemCategory.smallBusiness), 80);
+    expect(ContentProvider.mysteryPointsFor(GemCategory.cultural), 100);
+
+    final c = await loggedIn();
+    final seen = <GemCategory, int>{};
+    for (var i = 0; i < c.missionClues.length; i++) {
+      seen[c.currentCluePlace!.category] = c.currentMysteryPoints;
+      await c.nextClue();
+    }
+    expect(seen, {
+      GemCategory.streetFood: 60,
+      GemCategory.smallBusiness: 80,
+      GemCategory.cultural: 100,
+    });
+  });
+
+  test('cultural mystery gives +100 and the earned points load again', () async {
+    final c = await loggedIn();
+    await c.nextClue();
+    await c.nextClue(); // the heritage mural clue
+    expect(c.currentCluePlace?.category, GemCategory.cultural);
+    await c.acceptMystery();
+    await c.completeMystery(userLocation: at(c.currentCluePlace!));
+    expect(c.points, 100);
+
+    final again = await loggedIn();
+    expect(again.mysteryDoneToday, isTrue);
+    expect(again.currentMysteryPoints, 100);
+    expect(again.points, 100);
+  });
+
+  test('checkMystery: the rules, without GPS', () {
+    MysteryCheck run({
+      bool accepted = true,
+      String acceptedDay = '2026-11-24',
+      bool placeKnown = true,
+      double? distanceKm = 0.2,
+    }) =>
+        checkMystery(
+          accepted: accepted,
+          acceptedDay: acceptedDay,
+          today: '2026-11-24',
+          placeKnown: placeKnown,
+          distanceKm: distanceKm,
+          radiusKm: 1.5,
+        );
+
+    expect(run(), MysteryCheck.ok);
+    expect(run(distanceKm: 1.5), MysteryCheck.ok); // right on the edge
+    expect(run(distanceKm: 1.51), MysteryCheck.tooFar);
+    expect(run(distanceKm: null), MysteryCheck.noLocation);
+    expect(run(placeKnown: false), MysteryCheck.unknownPlace);
+    expect(run(acceptedDay: '2026-11-23'), MysteryCheck.expired);
+    expect(run(accepted: false), MysteryCheck.notAccepted);
+    // Expired wins even without location, so no location prompt is needed.
+    expect(run(acceptedDay: '2026-11-23', distanceKm: null), MysteryCheck.expired);
+  });
+
+  test('too far from the place: nothing is awarded, mystery stays open', () async {
+    final c = await loggedIn();
+    await c.acceptMystery();
+    final p = c.currentCluePlace!;
+    // About 3.3 km north of the lomi stall; its radius is 1.5 km.
+    final result = await c.completeMystery(userLocation: LatLng(p.lat + 0.03, p.lng));
+    expect(result.check, MysteryCheck.tooFar);
+    expect(mysteryCheckMessage(result.check), 'You are too far from the place.');
+    expect(result.rewards, isEmpty);
+    expect(c.points, 0);
+    expect(c.mysteryAccepted, isTrue);
+    expect(c.mysteryDoneToday, isFalse);
+  });
+
+  test('no location: nothing is awarded, mystery stays open', () async {
+    final c = await loggedIn();
+    await c.acceptMystery();
+    final result = await c.completeMystery(userLocation: null);
+    expect(result.check, MysteryCheck.noLocation);
+    expect(c.points, 0);
+    expect(c.mysteryAccepted, isTrue);
+  });
+
+  test('accepted yesterday: "Mission expired." and it is cleared', () async {
+    final c = await loggedIn();
+    await c.acceptMystery();
+    now = now.add(const Duration(days: 1));
+
+    final result = await c.completeMystery(userLocation: at(c.currentCluePlace!));
+    expect(result.check, MysteryCheck.expired);
+    expect(mysteryCheckMessage(result.check), 'Mission expired.');
+    expect(c.points, 0);
+    expect(c.mysteryAccepted, isFalse);
+
+    // Cleared in the saved data too, and a new one can be accepted.
+    final again = await loggedIn();
+    expect(again.mysteryAccepted, isFalse);
+    await again.acceptMystery();
+    expect(again.mysteryAccepted, isTrue);
+  });
+
+  test('an open mystery saved before acceptedDay existed does not expire', () async {
+    store.seed('u1', {
+      'mystery': {'clueIndex': 0, 'accepted': true},
+    });
+    final c = await loggedIn();
+    expect(c.mysteryAccepted, isTrue);
+    final result = await c.completeMystery(userLocation: at(c.currentCluePlace!));
+    expect(result.check, MysteryCheck.ok);
   });
 
   MissionBadge badge(ContentProvider c, String id) => c.badges.firstWhere((b) => b.id == id);
@@ -127,8 +251,75 @@ void main() {
     expect(badge(c, 'street_food_scout').earnedAt, now);
   });
 
+  test('a completed mission is saved once, with its id', () async {
+    final c = await loggedIn();
+    final rewards = await c.toggleSupport('p1');
+    expect(rewards.single.completionId, 'd3_2026-11-24');
+    expect(store.completionsOf('u1'), {'d3_2026-11-24'});
+    expect((await store.loadActivity('u1'))['points'], 20);
+  });
+
+  test('two phones complete the same mission: points count once', () async {
+    final phoneA = await loggedIn();
+    final phoneB = await loggedIn(); // same account, loaded before A's action
+
+    final a = await phoneA.toggleSupport('p1');
+    expect(a.single.points, 20);
+    expect(phoneA.points, 20);
+
+    final b = await phoneB.toggleSupport('p2'); // d3 again, same day
+    expect(b, isEmpty); // no reward pop-up
+    expect(phoneB.points, 0); // taken back
+    expect(store.completionsOf('u1'), {'d3_2026-11-24'});
+
+    final again = await loggedIn();
+    expect(again.points, 20);
+    // Other fields are still "last save wins": B's list replaced A's.
+    expect(again.isSupported('p2'), isTrue);
+  });
+
+  test("a stale phone's plain save doesn't overwrite the points", () async {
+    final phoneA = await loggedIn();
+    final phoneB = await loggedIn();
+    await phoneA.toggleSupport('p1'); // +20 saved
+    await phoneB.saveDraft(place: phoneB.places.first, text: 'later'); // B still shows 0
+
+    final again = await loggedIn();
+    expect(again.points, 20);
+  });
+
+  test('a failed save keeps the completion and sends it next time', () async {
+    final c = await loggedIn();
+    store.failNextSave = true;
+    final rewards = await c.toggleSupport('p1');
+    expect(rewards.single.points, 20); // shown right away
+    expect(c.points, 20);
+    expect(c.syncError, isNotNull);
+    expect(store.completionsOf('u1'), isEmpty);
+
+    await c.saveDraft(place: c.places.first, text: 'next save');
+    expect(c.syncError, isNull);
+    expect(store.completionsOf('u1'), {'d3_2026-11-24'});
+    expect((await store.loadActivity('u1'))['points'], 20);
+  });
+
+  test('mystery and weekly completions get their own ids', () async {
+    final c = await loggedIn();
+    await c.acceptMystery();
+    await c.completeMystery(userLocation: at(c.currentCluePlace!));
+    expect(store.completionsOf('u1'), {'d1_2026-11-24', 'mystery_2026-11-24'});
+
+    // w1 needs 3 small business check-ins; the week started Monday 11-23.
+    final shop = place(c, GemCategory.smallBusiness);
+    for (var i = 0; i < 3; i++) {
+      await c.checkIn(shop);
+      now = now.add(const Duration(days: 1));
+    }
+    expect(store.completionsOf('u1'), contains('w1_2026-11-23'));
+  });
+
   test('500 pts unlocks Legend', () async {
-    await store.saveActivity('u1', {'points': 490});
+    store.seed('u1', {'points': 490});
     final c = await loggedIn();
     expect(badge(c, 'legend').unlocked, isFalse);
 

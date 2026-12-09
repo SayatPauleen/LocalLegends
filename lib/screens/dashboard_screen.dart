@@ -164,6 +164,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 clue: content.currentClue!,
                 accepted: content.mysteryAccepted,
                 doneToday: content.mysteryDoneToday,
+                points: content.currentMysteryPoints,
                 dailyDone: content.dailyMissionsDone,
                 dailyTotal: content.missions.where((m) => m.period == MissionPeriod.daily).length,
                 onAccept: content.acceptMystery,
@@ -512,6 +513,7 @@ class _MissionCard extends StatelessWidget {
     required this.clue,
     required this.accepted,
     required this.doneToday,
+    required this.points,
     required this.dailyDone,
     required this.dailyTotal,
     required this.onAccept,
@@ -524,6 +526,7 @@ class _MissionCard extends StatelessWidget {
   final MissionClue clue;
   final bool accepted;
   final bool doneToday;
+  final int points;
   final int dailyDone;
   final int dailyTotal;
   final VoidCallback onAccept;
@@ -614,8 +617,8 @@ class _MissionCard extends StatelessWidget {
               ),
               Text(
                 doneToday
-                    ? '+${ContentProvider.mysteryPoints} pts earned'
-                    : '+${ContentProvider.mysteryPoints} pts · ${clue.radiusKm.toStringAsFixed(1)} km',
+                    ? '+$points pts earned'
+                    : '+$points pts ·${clue.radiusKm.toStringAsFixed(1)} km',
                 style: const TextStyle(color: Colors.white70, fontSize: 12),
               ),
             ],

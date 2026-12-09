@@ -7,6 +7,11 @@ import '../models/app_models.dart';
 import '../models/dashboard_models.dart';
 import 'dart:async';
 
+import 'package:latlong2/latlong.dart';
+
+import '../services/location_service.dart';
+import '../services/mystery_check.dart';
+
 /// Shared state for every tab, so an action on one screen shows up on the
 /// others right away:
 ///
@@ -32,8 +37,22 @@ class ContentProvider extends ChangeNotifier {
         _seed = seed ?? SampleDashboardRepository().load(),
         _clock = clock ?? DateTime.now;
 
-  static const mysteryPoints = 80;
   static const maxStoryLength = 1000;
+
+  /// Mystery Mission points by the category of the clue's place.
+  static int mysteryPointsFor(GemCategory category) {
+    switch (category) {
+      case GemCategory.streetFood:
+        return 60;
+      case GemCategory.smallBusiness:
+        return 80;
+      case GemCategory.cultural:
+        return 100;
+    }
+  }
+
+  /// Used when a clue has no place, or its place isn't found.
+  static const defaultMysteryPoints = 80;
 
   final ActivityStore _store;
   final SampleContentRepository _repo;
@@ -60,10 +79,16 @@ class ContentProvider extends ChangeNotifier {
   final Map<String, int> _weeklyProgress = {};
   int _clueIndex = 0;
   bool _mysteryAccepted = false;
+  String _mysteryAcceptedDay = '';
   String _mysteryDoneDay = '';
   int _mysterySolved = 0;
+  int _mysteryEarned = 0; // points from the last solved mystery
   final List<StoryDraft> _drafts = [];
   final Map<String, int> _earnedBadges = {}; // badgeId -> earned time (ms)
+
+  // Completed missions not saved yet: completionId -> points. Sent with the
+  // next save, and kept for the save after that if it fails.
+  final Map<String, int> _pendingCompletions = {};
 
   // Shared with everyone.
   List<Story> _communityStories = [];
@@ -141,10 +166,13 @@ class ContentProvider extends ChangeNotifier {
     _weeklyProgress.clear();
     _clueIndex = 0;
     _mysteryAccepted = false;
+    _mysteryAcceptedDay = '';
     _mysteryDoneDay = '';
     _mysterySolved = 0;
+    _mysteryEarned = 0;
     _drafts.clear();
     _earnedBadges.clear();
+    _pendingCompletions.clear();
     _communityStories = [];
     _syncError = null;
     _loading = false;
@@ -234,8 +262,7 @@ class ContentProvider extends ChangeNotifier {
     _communityStories = [saved, ..._communityStories];
     if (fromDraftId != null) _drafts.removeWhere((d) => d.id == fromDraftId);
     final rewards = _progress('d2');
-    await _save();
-    return rewards;
+    return _onlyNew(rewards, await _save());
   }
 
   // ------------------------------------------------------------------ drafts
@@ -305,8 +332,7 @@ class ContentProvider extends ChangeNotifier {
       _supported.add(placeId);
       rewards = _progress('d3');
     }
-    await _save();
-    return rewards;
+    return _onlyNew(rewards, await _save());
   }
 
   // ---------------------------------------------------------------- check in
@@ -323,8 +349,7 @@ class ContentProvider extends ChangeNotifier {
     final rewards = <MissionReward>[];
     if (place.category == GemCategory.streetFood) rewards.addAll(_progress('d1'));
     if (place.category == GemCategory.smallBusiness) rewards.addAll(_progress('w1'));
-    await _save();
-    return rewards;
+    return _onlyNew(rewards, await _save());
   }
 
   // ---------------------------------------------------------------- missions
@@ -368,7 +393,12 @@ class ContentProvider extends ChangeNotifier {
     if (before + 1 < def.goal) return const [];
 
     _points += def.points;
-    final rewards = [MissionReward(title: def.title, points: def.points)];
+    final key = def.period == MissionPeriod.daily ? _dailyKey : _weeklyKey;
+    final completionId = '${def.id}_$key'; // e.g. d3_2026-12-09, w1_2026-12-07
+    _pendingCompletions[completionId] = def.points;
+    final rewards = [
+      MissionReward(title: def.title, points: def.points, completionId: completionId),
+    ];
     // Weekly w3: "Complete 5 daily missions".
     if (def.period == MissionPeriod.daily) rewards.addAll(_progress('w3'));
     return rewards;
@@ -397,6 +427,17 @@ class ContentProvider extends ChangeNotifier {
   bool get mysteryDoneToday => _mysteryDoneDay == _dayKey(_clock());
   int get mysterySolved => _mysterySolved;
 
+  /// The place the current clue points to, if it's known.
+  Place? get currentCluePlace => placeById(currentClue?.placeId);
+
+  /// Points for today's mystery: what was earned if it's solved today,
+  /// otherwise what the current clue is worth.
+  int get currentMysteryPoints {
+    if (mysteryDoneToday) return _mysteryEarned;
+    final place = currentCluePlace;
+    return place == null ? defaultMysteryPoints : mysteryPointsFor(place.category);
+  }
+
   Future<void> nextClue() async {
     if (_mysteryAccepted || missionClues.isEmpty) return;
     _clueIndex = (_clueIndex + 1) % missionClues.length;
@@ -406,26 +447,57 @@ class ContentProvider extends ChangeNotifier {
   Future<void> acceptMystery() async {
     if (mysteryDoneToday) return;
     _mysteryAccepted = true;
+    _mysteryAcceptedDay = _dayKey(_clock());
     await _save();
   }
 
   Future<void> giveUpMystery() async {
     _mysteryAccepted = false;
+    _mysteryAcceptedDay = '';
     await _save();
   }
 
-  /// "I found it": checks in at the place and awards the mystery points.
-  Future<List<MissionReward>> completeMystery(Place foundPlace) async {
-    if (!_mysteryAccepted) return const [];
-    final rewards = <MissionReward>[...await checkIn(foundPlace)];
+  /// "I found it". [userLocation] is the phone's position, or null if it
+  /// isn't known. Completes at the clue's place only if the mystery was
+  /// accepted today and the phone is within the clue's radius; an expired
+  /// mystery is cleared. Nothing is awarded unless the check is ok.
+  Future<MysteryResult> completeMystery({required LatLng? userLocation}) async {
+    final clue = currentClue;
+    final place = currentCluePlace;
+    final check = checkMystery(
+      accepted: _mysteryAccepted && clue != null,
+      acceptedDay: _mysteryAcceptedDay,
+      today: _dayKey(_clock()),
+      placeKnown: place != null,
+      distanceKm: place == null || userLocation == null
+          ? null
+          : distanceBetweenKm(userLocation, LatLng(place.lat, place.lng)),
+      radiusKm: clue?.radiusKm ?? 0,
+    );
+    if (check == MysteryCheck.expired) {
+      _mysteryAccepted = false;
+      _mysteryAcceptedDay = '';
+      await _save();
+    }
+    if (check != MysteryCheck.ok) return MysteryResult(check);
+
+    // Read before the clue moves on: the points come from the clue's place.
+    final earned = currentMysteryPoints;
+    final rewards = <MissionReward>[...await checkIn(place!)];
     _mysteryAccepted = false;
+    _mysteryAcceptedDay = '';
     _mysteryDoneDay = _dayKey(_clock());
     _mysterySolved++;
-    _points += mysteryPoints;
-    rewards.insert(0, const MissionReward(title: 'Mystery Mission solved', points: mysteryPoints));
+    _mysteryEarned = earned;
+    _points += earned;
+    final completionId = 'mystery_$_mysteryDoneDay';
+    _pendingCompletions[completionId] = earned;
+    rewards.insert(
+      0,
+      MissionReward(title: 'Mystery Mission solved', points: earned, completionId: completionId),
+    );
     if (missionClues.isNotEmpty) _clueIndex = (_clueIndex + 1) % missionClues.length;
-    await _save();
-    return rewards;
+    return MysteryResult(MysteryCheck.ok, _onlyNew(rewards, await _save()));
   }
 
   // ------------------------------------------------------------------ badges
@@ -493,8 +565,10 @@ class ContentProvider extends ChangeNotifier {
         'mystery': {
           'clueIndex': _clueIndex,
           'accepted': _mysteryAccepted,
+          'acceptedDay': _mysteryAcceptedDay,
           'doneDay': _mysteryDoneDay,
           'solved': _mysterySolved,
+          'earned': _mysteryEarned,
         },
         'drafts': [
           for (final d in _drafts)
@@ -530,8 +604,16 @@ class ContentProvider extends ChangeNotifier {
     final mystery = Map<String, dynamic>.from(m['mystery'] as Map? ?? const {});
     _clueIndex = (mystery['clueIndex'] as num?)?.toInt() ?? 0;
     _mysteryAccepted = mystery['accepted'] as bool? ?? false;
+    _mysteryAcceptedDay = mystery['acceptedDay'] as String? ?? '';
+    // Saves from before acceptedDay existed: count an open mystery as
+    // accepted today, so the update doesn't expire it.
+    if (_mysteryAccepted && _mysteryAcceptedDay.isEmpty) {
+      _mysteryAcceptedDay = _dayKey(_clock());
+    }
     _mysteryDoneDay = mystery['doneDay'] as String? ?? '';
     _mysterySolved = (mystery['solved'] as num?)?.toInt() ?? 0;
+    // Saves from before points depended on the category had a fixed 80.
+    _mysteryEarned = (mystery['earned'] as num?)?.toInt() ?? defaultMysteryPoints;
     _earnedBadges.addAll(_intMap(m['badges']));
     for (final raw in (m['drafts'] as List? ?? const [])) {
       final d = Map<String, dynamic>.from(raw as Map);
@@ -562,32 +644,52 @@ class ContentProvider extends ChangeNotifier {
     return {for (final e in m.entries) e.key: (e.value as num).toInt()};
   }
 
-  /// Updates the screens first, then saves. If saving fails the change
-  /// stays on screen and [syncError] explains it.
-  Future<void> _save() async {
+  /// Updates the screens first, then saves, sending any completed missions
+  /// with it. Returns the completion ids that were already saved before
+  /// (e.g. from another phone): their points are taken back here, and
+  /// callers drop their rewards with [_onlyNew]. If saving fails the change
+  /// stays on screen, the completions are sent again with the next save,
+  /// and [syncError] explains it.
+  Future<Set<String>> _save() async {
     _recordNewBadges();
     notifyListeners();
     final uid = _uid;
-    if (uid == null) return;
+    if (uid == null) return const {};
     if (!_activityLoaded) {
       // Saving now would replace the user's real data with this
       // half-empty state. Ask them to reload first.
       _syncError = 'Your data has not loaded yet. Pull down to try again.';
       notifyListeners();
-      return;
+      return const {};
     }
+    final sending = Map<String, int>.from(_pendingCompletions);
+    _pendingCompletions.clear();
     try {
-      await _store.saveActivity(uid, _toMap());
-      if (_syncError != null) {
+      final result = await _store.saveActivity(uid, _toMap(), completions: sending);
+      if (uid != _uid) return const {}; // logged out meanwhile
+      for (final id in result.alreadyDone) {
+        _points -= sending[id] ?? 0;
+      }
+      if (_syncError != null || result.alreadyDone.isNotEmpty) {
         _syncError = null;
         notifyListeners();
       }
+      return result.alreadyDone;
     } catch (e) {
       debugPrint('Could not save activity: $e');
+      if (uid != _uid) return const {};
+      _pendingCompletions.addAll(sending);
       _syncError = 'Could not save to the cloud. Check your connection.';
       notifyListeners();
+      return const {};
     }
   }
+
+  /// Leaves out rewards whose completion was already saved before.
+  static List<MissionReward> _onlyNew(List<MissionReward> rewards, Set<String> alreadyDone) =>
+      alreadyDone.isEmpty
+          ? rewards
+          : rewards.where((r) => !alreadyDone.contains(r.completionId)).toList();
 
   static String _dayKey(DateTime d) =>
       '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';

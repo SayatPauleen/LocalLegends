@@ -11,7 +11,18 @@ abstract class ActivityStore {
   /// The user's saved activity, or an empty map for a new user.
   Future<Map<String, dynamic>> loadActivity(String uid);
 
-  Future<void> saveActivity(String uid, Map<String, dynamic> data);
+  /// Saves the activity document.
+  ///
+  /// `points` in [data] is ignored: the saved total only grows through
+  /// [completions] (completionId -> points), and each completion counts
+  /// once ever, even from two phones. With completions this is one
+  /// transaction that needs internet; without them it's a plain write that
+  /// also works offline.
+  Future<SaveResult> saveActivity(
+    String uid,
+    Map<String, dynamic> data, {
+    Map<String, int> completions = const {},
+  });
 
   /// Newest community stories first.
   Future<List<Story>> loadStories();
@@ -26,9 +37,22 @@ abstract class ActivityStore {
   Future<void> seedPlaces(List<Place> places);
 }
 
+/// What [ActivityStore.saveActivity] reports back.
+class SaveResult {
+  const SaveResult({this.points, this.alreadyDone = const {}});
+
+  /// The saved points total, when completions were sent.
+  final int? points;
+
+  /// Completion ids that were saved before (e.g. from another phone), so
+  /// their points were not added again.
+  final Set<String> alreadyDone;
+}
+
 /// Firestore layout:
-///   users/{uid}/private/activity   one document, only the owner can read it
-///   stories/{storyId}              every signed-in user can read
+///   users/{uid}/private/activity       one document, only the owner can read it
+///   users/{uid}/completions/{id}       one per completed mission, never changed
+///   stories/{storyId}                  every signed-in user can read
 class FirestoreActivityStore implements ActivityStore {
   FirestoreActivityStore({FirebaseFirestore? db}) : _dbOverride = db;
 
@@ -45,9 +69,48 @@ class FirestoreActivityStore implements ActivityStore {
 
   }
 
+  DocumentReference<Map<String, dynamic>> _completionDoc(String uid, String id) =>
+      _db.collection('users').doc(uid).collection('completions').doc(id);
+
   @override
-  Future<void> saveActivity(String uid, Map<String, dynamic> data) {
-    return _activityDoc(uid).set(data);
+  Future<SaveResult> saveActivity(
+    String uid,
+    Map<String, dynamic> data, {
+    Map<String, int> completions = const {},
+  }) async {
+    final doc = _activityDoc(uid);
+    final fields = Map<String, dynamic>.from(data)..remove('points');
+
+    if (completions.isEmpty) {
+      // Replaces these fields and leaves `points` as it is on the server.
+      await doc.set(fields, SetOptions(mergeFields: fields.keys.toList()));
+      return const SaveResult();
+    }
+
+    return _db.runTransaction((tx) async {
+      // A transaction does all its reads before any write.
+      final snap = await tx.get(doc);
+      final done = <String>{};
+      for (final id in completions.keys) {
+        if ((await tx.get(_completionDoc(uid, id))).exists) done.add(id);
+      }
+
+      var total = (snap.data()?['points'] as num?)?.toInt() ?? 0;
+      for (final e in completions.entries) {
+        if (done.contains(e.key)) continue;
+        total += e.value;
+        tx.set(_completionDoc(uid, e.key), {
+          'points': e.value,
+          'completedAt': FieldValue.serverTimestamp(),
+        });
+      }
+      tx.set(
+        doc,
+        {...fields, 'points': total},
+        SetOptions(mergeFields: [...fields.keys, 'points']),
+      );
+      return SaveResult(points: total, alreadyDone: done);
+    });
   }
 
   @override
@@ -90,16 +153,50 @@ class MemoryActivityStore implements ActivityStore {
   MemoryActivityStore({List<Story>? stories}) : _stories = [...?stories];
 
   final Map<String, Map<String, dynamic>> _activity = {};
+  final Map<String, Set<String>> _completions = {};
   final List<Story> _stories;
   int _nextId = 1;
+
+  /// Tests set this to make the next save fail, like having no internet.
+  bool failNextSave = false;
+
+  /// Puts a saved activity document in place as is, e.g. old data.
+  void seed(String uid, Map<String, dynamic> data) =>
+      _activity[uid] = Map<String, dynamic>.from(data);
+
+  /// Completion ids saved for a user.
+  Set<String> completionsOf(String uid) => {...?_completions[uid]};
 
   @override
   Future<Map<String, dynamic>> loadActivity(String uid) async =>
       Map<String, dynamic>.from(_activity[uid] ?? const {});
 
   @override
-  Future<void> saveActivity(String uid, Map<String, dynamic> data) async {
-    _activity[uid] = Map<String, dynamic>.from(data);
+  Future<SaveResult> saveActivity(
+    String uid,
+    Map<String, dynamic> data, {
+    Map<String, int> completions = const {},
+  }) async {
+    if (failNextSave) {
+      failNextSave = false;
+      throw StateError('Save failed (test)');
+    }
+    // Same rules as Firestore: points only grow through new completions.
+    final old = _activity[uid] ?? const {};
+    var total = (old['points'] as num?)?.toInt() ?? 0;
+    final saved = _completions.putIfAbsent(uid, () => {});
+    final done = <String>{};
+    for (final e in completions.entries) {
+      if (!saved.add(e.key)) {
+        done.add(e.key);
+      } else {
+        total += e.value;
+      }
+    }
+    _activity[uid] = {...Map<String, dynamic>.from(data), 'points': total};
+    return completions.isEmpty
+        ? const SaveResult()
+        : SaveResult(points: total, alreadyDone: done);
   }
 
   @override

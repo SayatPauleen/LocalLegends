@@ -14,14 +14,17 @@ class SampleDashboardRepository {
         MissionClue(
           clue: 'Find the lomi stall where the owner remembers every regular\'s order.',
           radiusKm: 1.5,
+          placeId: 'p1', // street food
         ),
         MissionClue(
           clue: 'Look for a tiny shop that has repaired shoes on the same corner for 30 years.',
           radiusKm: 2.0,
+          placeId: 'p2', // small business
         ),
         MissionClue(
           clue: 'Visit a wall that tells the town\'s history in paint.',
           radiusKm: 3.0,
+          placeId: 'p4', // cultural
         ),
       ],
       stories: [
