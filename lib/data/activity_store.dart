@@ -39,6 +39,23 @@ abstract class ActivityStore {
   /// All Neighborhood Transformation collections with their entries,
   /// oldest year first. Collections with no entries are skipped.
   Future<List<TransformationCollection>> loadCollections();
+
+  /// Starts a new collection with no entries yet and returns its id.
+  Future<String> createCollection({
+    required String uid,
+    required String title,
+    required CollectionKind kind,
+    String? placeId,
+  });
+
+  /// Adds one year (then or now photo) to a collection.
+  Future<TimelineEntry> addCollectionEntry({
+    required String uid,
+    required String collectionId,
+    required int year,
+    required String caption,
+    String? photoId,
+  });
 }
 
 /// What [ActivityStore.saveActivity] reports back.
@@ -169,6 +186,45 @@ class FirestoreActivityStore implements ActivityStore {
     // A card needs at least one year, so skip empty collections.
     return list.where((c) => c.timeline.isNotEmpty).toList();
   }
+
+  @override
+  Future<String> createCollection({
+    required String uid,
+    required String title,
+    required CollectionKind kind,
+    String? placeId,
+  }) async {
+    final ref = await _db.collection('collections').add({
+      'title': title,
+      'kind': kind.name,
+      if (placeId != null) 'placeId': placeId,
+      'createdBy': uid,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    return ref.id;
+  }
+
+  @override
+  Future<TimelineEntry> addCollectionEntry({
+    required String uid,
+    required String collectionId,
+    required int year,
+    required String caption,
+    String? photoId,
+  }) async {
+    final ref = await _db
+        .collection('collections')
+        .doc(collectionId)
+        .collection('entries')
+        .add({
+      'year': year,
+      'caption': caption,
+      if (photoId != null) 'photoId': photoId,
+      'uploadedBy': uid,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    return TimelineEntry(id: ref.id, year: year, caption: caption, photoId: photoId);
+  }
 }
 
 /// Keeps everything in memory. Used by widget tests.
@@ -242,7 +298,61 @@ class MemoryActivityStore implements ActivityStore {
   List<TransformationCollection> collections = [];
 
   @override
-  Future<List<TransformationCollection>> loadCollections() async => List.of(collections);
+  Future<List<TransformationCollection>> loadCollections() async =>
+      collections.where((c) => c.timeline.isNotEmpty).toList();
+
+  @override
+  Future<String> createCollection({
+    required String uid,
+    required String title,
+    required CollectionKind kind,
+    String? placeId,
+  }) async {
+    if (failNextSave) {
+      failNextSave = false;
+      throw StateError('Save failed (test)');
+    }
+    final id = 'col${_nextId++}';
+    collections.add(TransformationCollection(
+      id: id,
+      title: title,
+      kind: kind,
+      placeId: placeId,
+      timeline: const [],
+    ));
+    return id;
+  }
+
+  @override
+  Future<TimelineEntry> addCollectionEntry({
+    required String uid,
+    required String collectionId,
+    required int year,
+    required String caption,
+    String? photoId,
+  }) async {
+    if (failNextSave) {
+      failNextSave = false;
+      throw StateError('Save failed (test)');
+    }
+    final entry = TimelineEntry(
+      id: 'e${_nextId++}',
+      year: year,
+      caption: caption,
+      photoId: photoId,
+    );
+    final i = collections.indexWhere((c) => c.id == collectionId);
+    if (i < 0) throw StateError('Collection not found.');
+    final c = collections[i];
+    collections[i] = TransformationCollection(
+      id: c.id,
+      title: c.title,
+      kind: c.kind,
+      placeId: c.placeId,
+      timeline: [...c.timeline, entry]..sort((a, b) => a.year.compareTo(b.year)),
+    );
+    return entry;
+  }
 }
 
 TransformationCollection collectionFromMap(

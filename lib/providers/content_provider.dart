@@ -205,6 +205,60 @@ class ContentProvider extends ChangeNotifier {
     return null;
   }
 
+  static const maxCaptionLength = 200;
+  static const maxCollectionTitleLength = 80;
+  static const oldestCollectionYear = 1800;
+
+  /// Adds a then or now photo to a collection (P11). Pass [collectionId]
+  /// for an existing collection, or [newTitle] and [newKind] to start one.
+  /// The photo must already be saved with PhotoService ([photoId]).
+  ///
+  /// Also moves weekly mission w2 "Add a photo to a Neighborhood
+  /// Collection" and returns its reward the first time this week.
+  Future<List<MissionReward>> addCollectionPhoto({
+    String? collectionId,
+    String? newTitle,
+    CollectionKind? newKind,
+    required int year,
+    required String caption,
+    required String photoId,
+  }) async {
+    final uid = _uid;
+    if (uid == null) throw StateError('Log in first.');
+    final text = caption.trim();
+    if (text.isEmpty || text.length > maxCaptionLength) {
+      throw ArgumentError('A caption needs 1 to $maxCaptionLength characters.');
+    }
+    if (year < oldestCollectionYear || year > _clock().year) {
+      throw ArgumentError('Enter a year from $oldestCollectionYear to ${_clock().year}.');
+    }
+
+    var id = collectionId;
+    if (id == null) {
+      final title = newTitle?.trim() ?? '';
+      if (title.isEmpty || title.length > maxCollectionTitleLength) {
+        throw ArgumentError('A collection name needs 1 to $maxCollectionTitleLength characters.');
+      }
+      id = await _store.createCollection(
+        uid: uid,
+        title: title,
+        kind: newKind ?? CollectionKind.town,
+      );
+    }
+    await _store.addCollectionEntry(
+      uid: uid,
+      collectionId: id,
+      year: year,
+      caption: text,
+      photoId: photoId,
+    );
+    await _loadCollections(); // show the new photo right away
+
+    // Weekly mission w2 (U4).
+    final rewards = _progress('w2');
+    return _onlyNew(rewards, await _save());
+  }
+
   Future<void> _loadCollections() async {
     final uid = _uid;
     try {
