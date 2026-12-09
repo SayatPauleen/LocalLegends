@@ -6,18 +6,10 @@ import '../models/dashboard_models.dart';
 import '../providers/content_provider.dart';
 import '../providers/tab_navigator.dart';
 import '../theme/app_theme.dart';
+import '../widgets/badge_grid.dart';
 import '../widgets/place_picker.dart';
 import '../widgets/reward_dialog.dart';
 import 'write_story_screen.dart';
-
-const badgeIcons = <String, IconData>{
-  'story': Icons.auto_stories_outlined,
-  'food': Icons.ramen_dining_outlined,
-  'support': Icons.volunteer_activism_outlined,
-  'mystery': Icons.explore_outlined,
-  'history': Icons.history_edu_outlined,
-  'legend': Icons.workspace_premium_outlined,
-};
 
 /// Missions tab: daily and weekly missions with points, a Mystery
 /// Mission, and badges.
@@ -54,7 +46,6 @@ class _MissionsScreenState extends State<MissionsScreen> {
   Widget build(BuildContext context) {
     final content = context.watch<ContentProvider>();
     final missions = content.missions.where((m) => m.period == _period).toList();
-    final unlocked = content.badges.where((b) => b.unlocked).length;
     final toNextLevel = 100 - content.points % 100;
 
     return SafeArea(
@@ -129,30 +120,7 @@ class _MissionsScreenState extends State<MissionsScreen> {
               child: _MissionTile(mission: m, onStart: () => _goDo(m)),
             ),
           const SizedBox(height: 12),
-          Text(
-            'Badges · $unlocked of ${content.badges.length}',
-            style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink),
-          ),
-          const SizedBox(height: 10),
-          GridView.count(
-            crossAxisCount: 3,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: 1,
-            children: [
-              for (final b in content.badges)
-                InkWell(
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: () => showMessage(
-                    context,
-                    b.unlocked ? '${b.name}: unlocked!' : '${b.name}: ${b.howTo}',
-                  ),
-                  child: _BadgeTile(badge: b),
-                ),
-            ],
-          ),
+          BadgeSection(badges: content.badges),
         ],
       ),
     );
@@ -311,41 +279,3 @@ class _MissionTile extends StatelessWidget {
   }
 }
 
-class _BadgeTile extends StatelessWidget {
-  const _BadgeTile({required this.badge});
-
-  final MissionBadge badge;
-
-  @override
-  Widget build(BuildContext context) {
-    final on = badge.unlocked;
-    return Container(
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          CircleAvatar(
-            radius: 22,
-            backgroundColor: on ? AppColors.cream : const Color(0xFFF1EDE7),
-            child: Icon(
-              on ? (badgeIcons[badge.icon] ?? Icons.star_outline) : Icons.lock_outline,
-              color: on ? AppColors.terracotta : AppColors.muted,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            badge.name,
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            style: TextStyle(fontSize: 11, color: on ? AppColors.ink : AppColors.muted),
-          ),
-        ],
-      ),
-    );
-  }
-}

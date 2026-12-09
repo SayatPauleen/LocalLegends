@@ -109,13 +109,57 @@ class SampleContentRepository {
         ),
       ];
 
+  /// Badge definitions. Whether each one is earned is worked out per user
+  /// by ContentProvider.badges.
   List<MissionBadge> badges() => const [
-        MissionBadge(name: 'First Story', icon: 'story', unlocked: true),
-        MissionBadge(name: 'Street Food Scout', icon: 'food', unlocked: true),
-        MissionBadge(name: 'Local Patron', icon: 'support', unlocked: true),
-        MissionBadge(name: 'Mystery Solver', icon: 'mystery', unlocked: true),
-        MissionBadge(name: 'Historian', icon: 'history'),
-        MissionBadge(name: 'Legend', icon: 'legend'),
+        MissionBadge(
+          id: 'first_story',
+          name: 'First Story',
+          icon: 'story',
+          rule: BadgeRule.storiesShared,
+          minimum: 1,
+          howTo: 'Post 1 story.',
+        ),
+        MissionBadge(
+          id: 'street_food_scout',
+          name: 'Street Food Scout',
+          icon: 'food',
+          rule: BadgeRule.streetFoodCheckIns,
+          minimum: 3,
+          howTo: 'Check in at 3 street food spots.',
+        ),
+        MissionBadge(
+          id: 'local_patron',
+          name: 'Local Patron',
+          icon: 'support',
+          rule: BadgeRule.placesSupported,
+          minimum: 3,
+          howTo: 'Support 3 businesses.',
+        ),
+        MissionBadge(
+          id: 'mystery_solver',
+          name: 'Mystery Solver',
+          icon: 'mystery',
+          rule: BadgeRule.mysteriesSolved,
+          minimum: 1,
+          howTo: 'Solve 1 Mystery Mission.',
+        ),
+        MissionBadge(
+          id: 'historian',
+          name: 'Historian',
+          icon: 'history',
+          rule: BadgeRule.culturalCheckIns,
+          minimum: 3,
+          howTo: 'Check in at 3 cultural spots.',
+        ),
+        MissionBadge(
+          id: 'legend',
+          name: 'Legend',
+          icon: 'legend',
+          rule: BadgeRule.points,
+          minimum: 500,
+          howTo: 'Earn 500 points.',
+        ),
       ];
 
   /// Points already earned (sample). Level = every 100 points.

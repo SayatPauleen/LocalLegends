@@ -5,6 +5,7 @@ import '../models/app_models.dart';
 import '../providers/auth_provider.dart';
 import '../providers/content_provider.dart';
 import '../theme/app_theme.dart';
+import '../widgets/badge_grid.dart';
 import '../widgets/place_tile.dart';
 import '../widgets/story_card.dart';
 import 'settings_screens.dart';
@@ -92,6 +93,9 @@ class ProfileScreen extends StatelessWidget {
                 _Stat(value: '${content.points}', label: 'Points'),
               ],
             ),
+            const SizedBox(height: 16),
+            BadgeSection(badges: content.badges),
+            const SizedBox(height: 4),
             const SizedBox(height: 12),
             const TabBar(
               labelColor: AppColors.terracotta,

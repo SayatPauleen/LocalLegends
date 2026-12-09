@@ -48,21 +48,43 @@ class Mission {
   bool get isComplete => done >= goal;
 }
 
+/// What a badge counts to decide if it is earned.
+enum BadgeRule {
+  storiesShared,
+  streetFoodCheckIns,
+  placesSupported,
+  mysteriesSolved,
+  culturalCheckIns,
+  points,
+}
+
 /// Named MissionBadge because Flutter already has a Badge widget.
+///
+/// A badge is earned when the count for its [rule] reaches [minimum].
+/// Once earned it stays earned ([earnedAt] is saved), even if the count
+/// drops later, for example after un-supporting a place.
 class MissionBadge {
   const MissionBadge({
+    required this.id,
     required this.name,
     required this.icon,
-    this.unlocked = false,
+    required this.rule,
+    required this.minimum,
     this.howTo = '',
+    this.unlocked = false,
+    this.earnedAt,
   });
 
+  final String id;
   final String name;
-  final String icon; // key into badgeIcons in missions_screen.dart
-  final bool unlocked;
+  final String icon; // key into badgeIcons in widgets/badge_grid.dart
+  final BadgeRule rule;
+  final int minimum;
 
   /// How to unlock it, shown when the badge is tapped.
   final String howTo;
+  final bool unlocked;
+  final DateTime? earnedAt;
 }
 
 enum CollectionKind { business, town, city }

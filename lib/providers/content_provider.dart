@@ -58,6 +58,7 @@ class ContentProvider extends ChangeNotifier {
   String _mysteryDoneDay = '';
   int _mysterySolved = 0;
   final List<StoryDraft> _drafts = [];
+  final Map<String, int> _earnedBadges = {}; // badgeId -> earned time (ms)
 
   // Shared with everyone.
   List<Story> _communityStories = [];
@@ -127,6 +128,7 @@ class ContentProvider extends ChangeNotifier {
     _mysteryDoneDay = '';
     _mysterySolved = 0;
     _drafts.clear();
+    _earnedBadges.clear();
     _communityStories = [];
     _syncError = null;
     _loading = false;
@@ -407,46 +409,54 @@ class ContentProvider extends ChangeNotifier {
 
   // ------------------------------------------------------------------ badges
 
-  List<MissionBadge> get badges {
-    final defs = _repo.badges();
-    bool unlocked(String icon) {
-      switch (icon) {
-        case 'story':
-          return storiesSharedCount >= 1;
-        case 'food':
-          return checkInsFor(GemCategory.streetFood) >= 1;
-        case 'support':
-          return supportedCount >= 3;
-        case 'mystery':
-          return _mysterySolved >= 1;
-        case 'history':
-          return checkInsFor(GemCategory.cultural) >= 3;
-        case 'legend':
-          return level >= 5;
-      }
-      return false;
+  /// The current count a badge rule looks at.
+  int _countFor(BadgeRule rule) {
+    switch (rule) {
+      case BadgeRule.storiesShared:
+        return storiesSharedCount;
+      case BadgeRule.streetFoodCheckIns:
+        return checkInsFor(GemCategory.streetFood);
+      case BadgeRule.placesSupported:
+        return supportedCount;
+      case BadgeRule.mysteriesSolved:
+        return _mysterySolved;
+      case BadgeRule.culturalCheckIns:
+        return checkInsFor(GemCategory.cultural);
+      case BadgeRule.points:
+        return _points;
     }
-
-    const howTo = {
-      'story': 'Post your first story.',
-      'food': 'Check in at a street food spot.',
-      'support': 'Support 3 places.',
-      'mystery': 'Solve a Mystery Mission.',
-      'history': 'Check in at 3 cultural spots.',
-      'legend': 'Reach Level 5.',
-    };
-    return [
-      for (final b in defs)
-        MissionBadge(
-          name: b.name,
-          icon: b.icon,
-          unlocked: unlocked(b.icon),
-          howTo: howTo[b.icon] ?? '',
-        ),
-    ];
   }
 
+  /// All badges with this user's state. A badge is unlocked if it was
+  /// earned before (saved) or its rule is met right now.
+  List<MissionBadge> get badges => [
+        for (final b in _repo.badges())
+          MissionBadge(
+            id: b.id,
+            name: b.name,
+            icon: b.icon,
+            rule: b.rule,
+            minimum: b.minimum,
+            howTo: b.howTo,
+            unlocked: _earnedBadges.containsKey(b.id) || _countFor(b.rule) >= b.minimum,
+            earnedAt: _earnedBadges[b.id] == null
+                ? null
+                : DateTime.fromMillisecondsSinceEpoch(_earnedBadges[b.id]!),
+          ),
+      ];
+
   int get badgesUnlocked => badges.where((b) => b.unlocked).length;
+
+  /// Saves the time of every badge whose rule is met but that isn't
+  /// recorded yet, so it stays earned when the count drops later.
+  void _recordNewBadges() {
+    final nowMs = _clock().millisecondsSinceEpoch;
+    for (final b in _repo.badges()) {
+      if (!_earnedBadges.containsKey(b.id) && _countFor(b.rule) >= b.minimum) {
+        _earnedBadges[b.id] = nowMs;
+      }
+    }
+  }
 
   // ------------------------------------------------------------- persistence
 
@@ -477,6 +487,7 @@ class ContentProvider extends ChangeNotifier {
               'savedAt': d.savedAt?.millisecondsSinceEpoch,
             },
         ],
+        'badges': Map<String, int>.from(_earnedBadges),
       };
 
   void _applyActivity(Map<String, dynamic> m) {
@@ -500,6 +511,7 @@ class ContentProvider extends ChangeNotifier {
     _mysteryAccepted = mystery['accepted'] as bool? ?? false;
     _mysteryDoneDay = mystery['doneDay'] as String? ?? '';
     _mysterySolved = (mystery['solved'] as num?)?.toInt() ?? 0;
+    _earnedBadges.addAll(_intMap(m['badges']));
     for (final raw in (m['drafts'] as List? ?? const [])) {
       final d = Map<String, dynamic>.from(raw as Map);
       final savedMs = (d['savedAt'] as num?)?.toInt();
@@ -532,6 +544,7 @@ class ContentProvider extends ChangeNotifier {
   /// Updates the screens first, then saves. If saving fails the change
   /// stays on screen and [syncError] explains it.
   Future<void> _save() async {
+    _recordNewBadges();
     notifyListeners();
     final uid = _uid;
     if (uid == null) return;
