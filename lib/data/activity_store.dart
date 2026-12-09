@@ -35,6 +35,10 @@ abstract class ActivityStore {
 
   /// One-time upload of the sample places.
   Future<void> seedPlaces(List<Place> places);
+  
+  /// All Neighborhood Transformation collections with their entries,
+  /// oldest year first. Collections with no entries are skipped.
+  Future<List<TransformationCollection>> loadCollections();
 }
 
 /// What [ActivityStore.saveActivity] reports back.
@@ -53,6 +57,10 @@ class SaveResult {
 ///   users/{uid}/private/activity       one document, only the owner can read it
 ///   users/{uid}/completions/{id}       one per completed mission, never changed
 ///   stories/{storyId}                  every signed-in user can read
+///   places/{placeId}                   every signed-in user can read
+///   collections/{id}                   title, kind, placeId?
+///   collections/{id}/entries/{id}      year, caption, photoId?
+///   photos/{photoId}                   saved by PhotoService
 class FirestoreActivityStore implements ActivityStore {
   FirestoreActivityStore({FirebaseFirestore? db}) : _dbOverride = db;
 
@@ -146,6 +154,21 @@ class FirestoreActivityStore implements ActivityStore {
     }
     await batch.commit();
   }
+
+  @override
+  Future<List<TransformationCollection>> loadCollections() async {
+    final snap = await _db.collection('collections').get();
+    final list = await Future.wait(snap.docs.map((d) async {
+      final entries = await d.reference.collection('entries').orderBy('year').get();
+      return collectionFromMap(
+        d.id,
+        d.data(),
+        [for (final e in entries.docs) timelineEntryFromMap(e.id, e.data())],
+      );
+    }));
+    // A card needs at least one year, so skip empty collections.
+    return list.where((c) => c.timeline.isNotEmpty).toList();
+  }
 }
 
 /// Keeps everything in memory. Used by widget tests.
@@ -214,7 +237,36 @@ class MemoryActivityStore implements ActivityStore {
 
   @override
   Future<void> seedPlaces(List<Place> places) async {}
+
+  /// Tests can put collections here. Empty means the app shows the samples.
+  List<TransformationCollection> collections = [];
+
+  @override
+  Future<List<TransformationCollection>> loadCollections() async => List.of(collections);
 }
+
+TransformationCollection collectionFromMap(
+  String id,
+  Map<String, dynamic> m,
+  List<TimelineEntry> timeline,
+) =>
+    TransformationCollection(
+      id: id,
+      title: m['title'] as String? ?? 'Untitled collection',
+      kind: CollectionKind.values.firstWhere(
+        (k) => k.name == m['kind'],
+        orElse: () => CollectionKind.town,
+      ),
+      placeId: m['placeId'] as String?,
+      timeline: timeline,
+    );
+
+TimelineEntry timelineEntryFromMap(String id, Map<String, dynamic> m) => TimelineEntry(
+      id: id,
+      year: (m['year'] as num?)?.toInt() ?? 0,
+      caption: m['caption'] as String? ?? '',
+      photoId: m['photoId'] as String?,
+    );
 
 Map<String, dynamic> storyToMap(Story s) => {
       'authorUid': s.authorUid,

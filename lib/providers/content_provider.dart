@@ -24,8 +24,10 @@ import '../services/mystery_check.dart';
 ///
 /// The user's activity is saved in Firestore (users/{uid}/private/activity)
 /// and stories in the `stories` collection, through [ActivityStore].
-/// Places, mission definitions, badges, collections and the mystery clues
-/// are app content from the sample repositories.
+/// Places and Neighborhood Transformation collections come from Firestore
+/// (with the samples as a fallback while those are empty). Mission
+/// definitions, badges and the mystery clues are app content from the
+/// sample repositories.
 class ContentProvider extends ChangeNotifier {
   ContentProvider({
     required ActivityStore store,
@@ -111,6 +113,7 @@ class ContentProvider extends ChangeNotifier {
     _placesSub = null;
     if (uid == null) {
       _places = const [];
+      _collections = const [];
     } else {
       // Load this user's saved activity and the community stories.
       _loading = true;
@@ -134,6 +137,8 @@ class ContentProvider extends ChangeNotifier {
   Future<void> _load(String uid) async {
     _loading = true;
     notifyListeners();
+    // Separate from the activity: if collections fail, points still load.
+    _loadCollections();
     try {
       final results = await Future.wait([
         _store.loadActivity(uid),
@@ -183,11 +188,35 @@ class ContentProvider extends ChangeNotifier {
 
   // Falls back to the sample data until Firestore has places.
   List<Place> get places => _places.isEmpty ? _repo.places() : _places;
-  List<TransformationCollection> get collections => _repo.collections();
+  // Falls back to the sample data until Firestore has collections.
+  List<TransformationCollection> get collections =>
+      _collections.isEmpty ? _repo.collections() : _collections;
   List<MissionClue> get missionClues => _seed.missionClues;
 
   List<Place> _places = const [];
   StreamSubscription<List<Place>>? _placesSub;
+  List<TransformationCollection> _collections = const [];
+
+  /// Finds a collection, or null ("Collection not found.").
+  TransformationCollection? collectionById(String id) {
+    for (final c in collections) {
+      if (c.id == id) return c;
+    }
+    return null;
+  }
+
+  Future<void> _loadCollections() async {
+    final uid = _uid;
+    try {
+      final list = await _store.loadCollections();
+      if (uid != _uid) return; // logged out meanwhile
+      _collections = list;
+      notifyListeners();
+    } catch (e) {
+      // Keeps what's already shown (or the samples).
+      debugPrint('Could not load collections: $e');
+    }
+  }
 
   Place? placeById(String? id) {
     if (id == null) return null;

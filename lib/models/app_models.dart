@@ -104,10 +104,21 @@ extension CollectionKindLabel on CollectionKind {
 
 /// One photo in a Neighborhood Transformation timeline.
 class TimelineEntry {
-  const TimelineEntry({required this.year, required this.caption});
+  const TimelineEntry({
+    required this.year,
+    required this.caption,
+    this.id,
+    this.photoId,
+  });
 
   final int year;
   final String caption;
+
+  /// The entry's Firestore id (null for sample data).
+  final String? id;
+
+  /// Id of the photo in `photos/{photoId}` (null = no photo yet).
+  final String? photoId;
 }
 
 /// Historical transformation of a business, town or city.
@@ -117,12 +128,16 @@ class TransformationCollection {
     required this.title,
     required this.kind,
     required this.timeline,
+    this.placeId,
   });
 
   final String id;
   final String title;
   final CollectionKind kind;
   final List<TimelineEntry> timeline;
+
+  /// The place this collection is about, if any (e.g. p1).
+  final String? placeId;
 
   int get fromYear => timeline.first.year;
   int get toYear => timeline.last.year;
