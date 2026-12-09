@@ -11,6 +11,7 @@ import '../services/location_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/place_tile.dart';
 import '../widgets/places_map.dart';
+import 'package:flutter/scheduler.dart';
 
 const _fitPadding = EdgeInsets.fromLTRB(40, 190, 40, 280);
 
@@ -169,35 +170,41 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
             // 3) My-location button that rides above the sheet.
             ValueListenableBuilder<double>(
-              valueListenable: _sheetExtent,
-              builder: (context, extent, _) {
-                if (extent > 0.5) return const SizedBox.shrink();
-                return Positioned(
-                  right: 16,
-                  bottom: constraints.maxHeight * extent + 12,
-                  child: FloatingActionButton.small(
-                    heroTag: 'my_location',
-                    backgroundColor: Colors.white,
-                    foregroundColor: AppColors.teal,
-                    onPressed: () {
-                      final u = context.read<LocationProvider>().userLocation;
-                      if (u != null) {
-                        _moveTo(u, 16);
-                      } else {
-                        context.read<LocationProvider>().start();
-                      }
-                    },
-                    child: const Icon(Icons.my_location),
+            valueListenable: _sheetExtent,
+            builder: (context, extent, _) {
+              final hidden = extent > 0.5;
+              return Positioned(
+                right: 16,
+                bottom: constraints.maxHeight * extent + 12,
+                child: IgnorePointer(
+                  ignoring: hidden,
+                  child: AnimatedOpacity(
+                    opacity: hidden ? 0 : 1,
+                    duration: const Duration(milliseconds: 150),
+                    child: FloatingActionButton.small(
+                      heroTag: 'my_location',
+                      backgroundColor: Colors.white,
+                      foregroundColor: AppColors.teal,
+                      onPressed: () {
+                        final u = context.read<LocationProvider>().userLocation;
+                        if (u != null) {
+                          _moveTo(u, 16);
+                        } else {
+                          context.read<LocationProvider>().start();
+                        }
+                      },
+                      child: const Icon(Icons.my_location),
+                    ),
                   ),
-                );
-              },
-            ),
-
+                ),
+              );
+            },
+          ),
             // 4) Draggable places list.
             Positioned.fill(
               child: NotificationListener<DraggableScrollableNotification>(
                 onNotification: (n) {
-                  _sheetExtent.value = n.extent;
+                  _setExtent(n.extent);
                   return false;
                 },
                 child: DraggableScrollableSheet(
@@ -205,7 +212,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   minChildSize: 0.10,
                   maxChildSize: 0.85,
                   snap: true,
-                  snapSizes: const [0.10, 0.25, 0.85],
+                 snapSizes: const [0.25],
                   builder: (context, scrollController) {
                     return Container(
                       decoration: BoxDecoration(
@@ -306,6 +313,19 @@ class _ExploreScreenState extends State<ExploreScreen> {
       ),
     );
   }
+
+  void _setExtent(double e) {
+  if (_sheetExtent.value == e) return;
+  // Notifications can arrive mid-frame; defer the update if so.
+  if (SchedulerBinding.instance.schedulerPhase ==
+      SchedulerPhase.persistentCallbacks) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _sheetExtent.value = e;
+    });
+  } else {
+    _sheetExtent.value = e;
+  }
+}
 }
 
 class _LocationBanner extends StatelessWidget {
