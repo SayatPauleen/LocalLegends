@@ -104,6 +104,70 @@ void main() {
     expect(c.mysteryAccepted, isFalse);
   });
 
+  MissionBadge badge(ContentProvider c, String id) => c.badges.firstWhere((b) => b.id == id);
+
+  test('there are 6 badges and the sample data unlocks none of them', () async {
+    final c = await loggedIn();
+    expect(c.badges, hasLength(6));
+    expect(c.badges.where((b) => b.unlocked), isEmpty);
+    expect(c.badges.every((b) => b.howTo.isNotEmpty), isTrue);
+  });
+
+  test('3 street food check-ins unlock Street Food Scout', () async {
+    final c = await loggedIn();
+    final foods = c.places.where((p) => p.category == GemCategory.streetFood).toList();
+    await c.checkIn(foods[0]);
+    await c.checkIn(foods[1]);
+    expect(badge(c, 'street_food_scout').unlocked, isFalse); // 2 of 3
+
+    now = now.add(const Duration(days: 1)); // same place counts again tomorrow
+    await c.checkIn(foods[0]);
+    expect(c.checkInsFor(GemCategory.streetFood), 3);
+    expect(badge(c, 'street_food_scout').unlocked, isTrue);
+    expect(badge(c, 'street_food_scout').earnedAt, now);
+  });
+
+  test('500 pts unlocks Legend', () async {
+    await store.saveActivity('u1', {'points': 490});
+    final c = await loggedIn();
+    expect(badge(c, 'legend').unlocked, isFalse);
+
+    await c.toggleSupport('p1'); // +20 -> 510
+    expect(c.points, 510);
+    expect(badge(c, 'legend').unlocked, isTrue);
+  });
+
+  test('Local Patron stays earned after un-supporting, also after log in', () async {
+    final c = await loggedIn();
+    await c.toggleSupport('p1');
+    await c.toggleSupport('p2');
+    await c.toggleSupport('p3');
+    expect(badge(c, 'local_patron').unlocked, isTrue);
+    final earnedAt = badge(c, 'local_patron').earnedAt;
+    expect(earnedAt, isNotNull);
+
+    await c.toggleSupport('p1'); // un-support: only 2 left
+    expect(c.supportedCount, 2);
+    expect(badge(c, 'local_patron').unlocked, isTrue);
+
+    now = now.add(const Duration(days: 2));
+    final again = await loggedIn();
+    expect(badge(again, 'local_patron').unlocked, isTrue);
+    expect(badge(again, 'local_patron').earnedAt, earnedAt);
+  });
+
+  test('badges are per user and cleared on log out', () async {
+    final c = await loggedIn();
+    await c.publishStory(place: c.places.first, text: 'Mine');
+    expect(badge(c, 'first_story').unlocked, isTrue);
+
+    c.attachUser(null, 'Explorer');
+    expect(c.badgesUnlocked, 0);
+
+    final friend = await loggedIn(uid: 'u2');
+    expect(badge(friend, 'first_story').unlocked, isFalse);
+  });
+
   test('daily progress resets the next day, points stay', () async {
     final c = await loggedIn();
     await c.toggleSupport('p1');
