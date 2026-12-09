@@ -6,6 +6,7 @@ import '../providers/auth_provider.dart';
 import '../providers/content_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/badge_grid.dart';
+import '../widgets/edit_profile_dialog.dart';
 import '../widgets/place_tile.dart';
 import '../widgets/story_card.dart';
 import 'settings_screens.dart';
@@ -19,12 +20,6 @@ class ProfileScreen extends StatelessWidget {
 
   void _open(BuildContext context, Widget page) {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
-  }
-
-  void _comingSoon(BuildContext context, String what) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('$what is coming soon.')));
   }
 
   @override
@@ -78,7 +73,7 @@ class ProfileScreen extends StatelessWidget {
                 ),
                 IconButton(
                   tooltip: 'Edit profile',
-                  onPressed: () => _comingSoon(context, 'Editing your profile'),
+                  onPressed: () => showEditProfileDialog(context, currentName: name ?? ''),
                   icon: const Icon(Icons.edit_outlined),
                 ),
               ],

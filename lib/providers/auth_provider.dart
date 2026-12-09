@@ -77,6 +77,16 @@ class AuthProvider extends ChangeNotifier {
     return _run(() => _service.sendPasswordReset(usernameOrEmail));
   }
 
+  /// Edit profile (name only). Returns false and sets [errorMessage] if it
+  /// failed. Firebase doesn't announce a name change, so the user is read
+  /// again here; Profile and new stories then use the new name.
+  Future<bool> updateDisplayName(String name) {
+    return _run(() async {
+      await _service.updateDisplayName(name);
+      _user = _service.currentUser;
+    });
+  }
+
   Future<void> signOut() => _service.signOut();
 
   Future<bool> _run(Future<void> Function() action) async {

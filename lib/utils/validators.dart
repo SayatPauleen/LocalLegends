@@ -28,9 +28,15 @@ class Validators {
     return username(v);
   }
 
+  static const nameMaxLength = 40;
+
+  /// Used on Sign up and Edit profile.
   static String? name(String? value) {
     if (value == null || value.trim().isEmpty) return 'Enter your name.';
     if (value.trim().length < 2) return 'Name must be at least 2 characters.';
+    if (value.trim().length > nameMaxLength) {
+      return 'Name must be at most $nameMaxLength characters.';
+    }
     return null;
   }
 

@@ -119,5 +119,20 @@ class AuthService {
     await _auth.sendPasswordResetEmail(email: email);
   }
 
+  /// Edit profile: saves the new name to users/{uid}.displayName and to
+  /// Firebase Auth, then reloads the user so [currentUser] has it.
+  Future<void> updateDisplayName(String name) async {
+    final user = _auth.currentUser;
+    if (user == null) throw FirebaseAuthException(code: 'user-not-found');
+    final clean = name.trim();
+    // merge: also works for an account whose users/{uid} is missing.
+    await _db
+        .collection('users')
+        .doc(user.uid)
+        .set({'displayName': clean}, SetOptions(merge: true));
+    await user.updateDisplayName(clean);
+    await user.reload();
+  }
+
   Future<void> signOut() => _auth.signOut();
 }
