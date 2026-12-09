@@ -45,5 +45,9 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Take a photo for a Neighborhood Collection.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Choose a photo for a Neighborhood Collection.</string>
 </dict>
 </plist>

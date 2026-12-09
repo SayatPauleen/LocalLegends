@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/app_models.dart';
 import '../providers/content_provider.dart';
 import '../theme/app_theme.dart';
+import '../widgets/stored_photo.dart';
 
 /// Collections tab: Neighborhood Transformation timelines showing how a
 /// business, town or city changed over the years.
@@ -63,7 +64,7 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
           for (final c in items)
             Padding(
               padding: const EdgeInsets.only(bottom: 14),
-              child: _CollectionCard(collection: c),
+              child: _CollectionCard(key: ValueKey(c.id), collection: c),
             ),
         ],
       ),
@@ -90,7 +91,7 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
 }
 
 class _CollectionCard extends StatefulWidget {
-  const _CollectionCard({required this.collection});
+  const _CollectionCard({super.key, required this.collection});
 
   final TransformationCollection collection;
 
@@ -104,6 +105,8 @@ class _CollectionCardState extends State<_CollectionCard> {
   @override
   Widget build(BuildContext context) {
     final c = widget.collection;
+    // The list can change (samples -> Firestore), so keep _era in range.
+    if (_era >= c.timeline.length) _era = c.timeline.length - 1;
     final then = c.timeline.first;
     final now = c.timeline[_era];
 
@@ -119,9 +122,18 @@ class _CollectionCardState extends State<_CollectionCard> {
         children: [
           Row(
             children: [
-              Expanded(child: _PhotoBox(label: 'Then', year: then.year)),
+              Expanded(
+                child: _PhotoBox(label: 'Then', year: then.year, photoId: then.photoId),
+              ),
               const SizedBox(width: 8),
-              Expanded(child: _PhotoBox(label: 'Era', year: now.year, highlight: true)),
+              Expanded(
+                child: _PhotoBox(
+                  label: 'Era',
+                  year: now.year,
+                  photoId: now.photoId,
+                  highlight: true,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -149,16 +161,18 @@ class _CollectionCardState extends State<_CollectionCard> {
             '${c.timeline.length} eras · ${c.fromYear}–${c.toYear}',
             style: const TextStyle(fontSize: 12, color: AppColors.muted),
           ),
-          Slider(
-            value: _era.toDouble(),
-            min: 0,
-            max: (c.timeline.length - 1).toDouble(),
-            divisions: c.timeline.length - 1,
-            label: '${now.year}',
-            activeColor: AppColors.terracotta,
-            inactiveColor: AppColors.border,
-            onChanged: (v) => setState(() => _era = v.round()),
-          ),
+          // A slider needs at least 2 years (a new collection may have 1).
+          if (c.timeline.length > 1)
+            Slider(
+              value: _era.toDouble(),
+              min: 0,
+              max: (c.timeline.length - 1).toDouble(),
+              divisions: c.timeline.length - 1,
+              label: '${now.year}',
+              activeColor: AppColors.terracotta,
+              inactiveColor: AppColors.border,
+              onChanged: (v) => setState(() => _era = v.round()),
+            ),
           Text(
             '${now.year}: ${now.caption}',
             style: const TextStyle(height: 1.4, color: AppColors.ink),
@@ -169,22 +183,24 @@ class _CollectionCardState extends State<_CollectionCard> {
   }
 }
 
-/// Stand-in for a then/now photo. Swap for Image.network later.
+/// A then/now photo. Looks like the old grey box until the entry has a photo.
 class _PhotoBox extends StatelessWidget {
-  const _PhotoBox({required this.label, required this.year, this.highlight = false});
+  const _PhotoBox({
+    required this.label,
+    required this.year,
+    this.photoId,
+    this.highlight = false,
+  });
 
   final String label;
   final int year;
+  final String? photoId;
   final bool highlight;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 110,
-      decoration: BoxDecoration(
-        color: highlight ? const Color(0xFFE4EFEA) : AppColors.cream,
-        borderRadius: BorderRadius.circular(12),
-      ),
+    final emptyBox = Container(
+      color: highlight ? const Color(0xFFE4EFEA) : AppColors.cream,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -192,6 +208,38 @@ class _PhotoBox extends StatelessWidget {
           const SizedBox(height: 4),
           Text('$label · $year', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
         ],
+      ),
+    );
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: SizedBox(
+        height: 110,
+        child: photoId == null
+            // No photo yet: same look as before.
+            ? emptyBox
+            // Photo: show it with the label on top.
+            : Stack(
+                fit: StackFit.expand,
+                children: [
+                  StoredPhoto(photoId: photoId, placeholder: emptyBox),
+                  Positioned(
+                    left: 6,
+                    bottom: 6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: Colors.black54,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        '$label · $year',
+                        style: const TextStyle(fontSize: 11, color: Colors.white),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
       ),
     );
   }

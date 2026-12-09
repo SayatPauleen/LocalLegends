@@ -1,0 +1,88 @@
+import 'dart:typed_data';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:image_picker/image_picker.dart';
+
+/// Thrown when a picked photo is still too big after compression.
+class PhotoTooLargeException implements Exception {
+  const PhotoTooLargeException(this.bytes);
+
+  final int bytes;
+
+  @override
+  String toString() =>
+      'This photo is too large (${(bytes / 1024).round()} KB). Please choose a smaller one.';
+}
+
+/// Saves photos as bytes inside Firestore, so the app works on the free
+/// Spark plan without Cloud Storage.
+///
+/// Each photo is its own document:
+///   photos/{photoId}   data (bytes), ownerUid, usedFor, sizeBytes, createdAt
+///
+/// Other documents (collection entries, stories) only keep the photoId.
+/// That keeps lists light: a photo is downloaded only when it is shown.
+///
+/// Shared by Collections (P11), Write a Story (X2) and mission w2.
+class PhotoService {
+  PhotoService({FirebaseFirestore? db, ImagePicker? picker})
+      : _dbOverride = db,
+        _picker = picker ?? ImagePicker();
+
+  final FirebaseFirestore? _dbOverride;
+  FirebaseFirestore get _db => _dbOverride ?? FirebaseFirestore.instance;
+  final ImagePicker _picker;
+
+  /// A Firestore document can be at most 1 MB, so stay well under it.
+  static const int maxBytes = 700 * 1024;
+
+  /// Photos already downloaded in this session.
+  final Map<String, Uint8List> _cache = {};
+
+  /// Lets the user pick a photo and shrinks it (usually 80 to 250 KB).
+  /// Returns null if the user cancels. Throws [PhotoTooLargeException].
+  ///
+  /// Picking and saving are separate so the screen can show a preview
+  /// and ask for the year and caption before anything is saved.
+  Future<Uint8List?> pick(ImageSource source) async {
+    final file = await _picker.pickImage(
+      source: source,
+      maxWidth: 1024,
+      maxHeight: 1024,
+      imageQuality: 60,
+    );
+    if (file == null) return null;
+    final bytes = await file.readAsBytes();
+    if (bytes.length > maxBytes) throw PhotoTooLargeException(bytes.length);
+    return bytes;
+  }
+
+  /// Saves the photo and returns its id. [usedFor] is e.g. 'collection' or 'story'.
+  Future<String> save(
+    Uint8List bytes, {
+    required String ownerUid,
+    required String usedFor,
+  }) async {
+    if (bytes.length > maxBytes) throw PhotoTooLargeException(bytes.length);
+    final ref = _db.collection('photos').doc();
+    await ref.set({
+      'data': Blob(bytes),
+      'ownerUid': ownerUid,
+      'usedFor': usedFor,
+      'sizeBytes': bytes.length,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    _cache[ref.id] = bytes;
+    return ref.id;
+  }
+
+  /// The photo's bytes, or null if it doesn't exist.
+  Future<Uint8List?> load(String photoId) async {
+    final cached = _cache[photoId];
+    if (cached != null) return cached;
+    final snap = await _db.collection('photos').doc(photoId).get();
+    final blob = snap.data()?['data'];
+    if (blob is! Blob) return null;
+    return _cache[photoId] = blob.bytes;
+  }
+}
