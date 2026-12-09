@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/app_models.dart';
 import '../providers/content_provider.dart';
 import '../theme/app_theme.dart';
+import '../widgets/add_collection_photo_sheet.dart';
 import '../widgets/stored_photo.dart';
 
 /// Collections tab: Neighborhood Transformation timelines showing how a
@@ -36,13 +37,9 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
                 ),
               ),
               IconButton.filled(
-                tooltip: 'Start a collection',
+                tooltip: 'Add a photo or start a collection',
                 style: IconButton.styleFrom(backgroundColor: AppColors.terracotta),
-                onPressed: () => ScaffoldMessenger.of(context)
-                  ..hideCurrentSnackBar()
-                  ..showSnackBar(
-                    const SnackBar(content: Text('Starting a collection is coming soon.')),
-                  ),
+                onPressed: () => showAddCollectionPhotoSheet(context),
                 icon: const Icon(Icons.add, color: Colors.white),
               ),
             ],
@@ -176,6 +173,15 @@ class _CollectionCardState extends State<_CollectionCard> {
           Text(
             '${now.year}: ${now.caption}',
             style: const TextStyle(height: 1.4, color: AppColors.ink),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: () => showAddCollectionPhotoSheet(context, collectionId: c.id),
+              icon: const Icon(Icons.add_a_photo_outlined, size: 18),
+              label: const Text('Add a photo'),
+              style: TextButton.styleFrom(foregroundColor: AppColors.terracotta),
+            ),
           ),
         ],
       ),
