@@ -45,6 +45,10 @@ class ContentProvider extends ChangeNotifier {
   bool _loading = false;
   String? _syncError;
 
+  /// True once this user's saved activity was read from Firestore. Until
+  /// then nothing is saved, so an empty state never overwrites real data.
+  bool _activityLoaded = false;
+
   // Saved per user.
   int _points = 0;
   final Set<String> _supported = {};
@@ -83,6 +87,9 @@ class ContentProvider extends ChangeNotifier {
     if (uid == null) {
       _places = const [];
     } else {
+      // Load this user's saved activity and the community stories.
+      _loading = true;
+      Future.microtask(() => _load(uid));
       _placesSub = _store.watchPlaces().listen(
         (list) {
           _places = list;
@@ -110,6 +117,7 @@ class ContentProvider extends ChangeNotifier {
       if (uid != _uid) return; // logged out or switched user meanwhile
       _applyActivity(results[0] as Map<String, dynamic>);
       _communityStories = results[1] as List<Story>;
+      _activityLoaded = true;
       _syncError = null;
     } catch (e) {
       debugPrint('Could not load activity: $e');
@@ -140,6 +148,7 @@ class ContentProvider extends ChangeNotifier {
     _communityStories = [];
     _syncError = null;
     _loading = false;
+    _activityLoaded = false;
   }
 
   // ------------------------------------------------------------- app content
@@ -560,6 +569,13 @@ class ContentProvider extends ChangeNotifier {
     notifyListeners();
     final uid = _uid;
     if (uid == null) return;
+    if (!_activityLoaded) {
+      // Saving now would replace the user's real data with this
+      // half-empty state. Ask them to reload first.
+      _syncError = 'Your data has not loaded yet. Pull down to try again.';
+      notifyListeners();
+      return;
+    }
     try {
       await _store.saveActivity(uid, _toMap());
       if (_syncError != null) {
