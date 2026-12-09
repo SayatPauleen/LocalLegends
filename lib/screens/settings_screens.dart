@@ -1,24 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../providers/settings_provider.dart';
 import '../theme/app_theme.dart';
 
-/// Settings pages opened from Profile. The switches only change local
-/// state for now; save them to users/{uid}/settings in Firestore later.
+/// Settings pages opened from Profile. Preferences and Privacy are saved
+/// on the phone through [SettingsProvider] (LA2 F-10: device storage).
+/// The switches are disabled for the moment it takes to load them.
 
-class PreferencesScreen extends StatefulWidget {
+class PreferencesScreen extends StatelessWidget {
   const PreferencesScreen({super.key});
 
   @override
-  State<PreferencesScreen> createState() => _PreferencesScreenState();
-}
-
-class _PreferencesScreenState extends State<PreferencesScreen> {
-  bool _missionReminders = true;
-  bool _nearbyAlerts = true;
-  double _radiusKm = 3;
-
-  @override
   Widget build(BuildContext context) {
+    final s = context.watch<SettingsProvider>();
+    final ready = s.isLoaded;
     return Scaffold(
       appBar: AppBar(title: const Text('Preferences'), backgroundColor: Colors.transparent),
       body: ListView(
@@ -28,27 +24,29 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
             contentPadding: EdgeInsets.zero,
             title: const Text('Daily mission reminders'),
             subtitle: const Text('A nudge when new daily missions are ready'),
-            value: _missionReminders,
-            onChanged: (v) => setState(() => _missionReminders = v),
+            value: s.missionReminders,
+            onChanged: ready ? s.setMissionReminders : null,
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Hidden gems nearby'),
             subtitle: const Text('Tell me when I’m close to a featured place'),
-            value: _nearbyAlerts,
-            onChanged: (v) => setState(() => _nearbyAlerts = v),
+            value: s.nearbyAlerts,
+            onChanged: ready ? s.setNearbyAlerts : null,
           ),
           const SizedBox(height: 12),
-          Text('Discovery radius: ${_radiusKm.round()} km',
+          Text('Discovery radius: ${s.radiusKm.round()} km',
               style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.ink)),
           Slider(
-            value: _radiusKm,
-            min: 1,
-            max: 10,
+            value: s.radiusKm,
+            min: SettingsProvider.minRadiusKm,
+            max: SettingsProvider.maxRadiusKm,
             divisions: 9,
-            label: '${_radiusKm.round()} km',
+            label: '${s.radiusKm.round()} km',
             activeColor: AppColors.terracotta,
-            onChanged: (v) => setState(() => _radiusKm = v),
+            // Moves while dragging; saved once, when released.
+            onChanged: ready ? s.previewRadiusKm : null,
+            onChangeEnd: ready ? s.setRadiusKm : null,
           ),
         ],
       ),
@@ -56,20 +54,13 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
   }
 }
 
-class PrivacyScreen extends StatefulWidget {
+class PrivacyScreen extends StatelessWidget {
   const PrivacyScreen({super.key});
 
   @override
-  State<PrivacyScreen> createState() => _PrivacyScreenState();
-}
-
-class _PrivacyScreenState extends State<PrivacyScreen> {
-  bool _publicProfile = true;
-  bool _showSupported = true;
-  bool _shareLocation = false;
-
-  @override
   Widget build(BuildContext context) {
+    final s = context.watch<SettingsProvider>();
+    final ready = s.isLoaded;
     return Scaffold(
       appBar: AppBar(title: const Text('Privacy'), backgroundColor: Colors.transparent),
       body: ListView(
@@ -79,21 +70,21 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
             contentPadding: EdgeInsets.zero,
             title: const Text('Public profile'),
             subtitle: const Text('Others can see your username and stories'),
-            value: _publicProfile,
-            onChanged: (v) => setState(() => _publicProfile = v),
+            value: s.publicProfile,
+            onChanged: ready ? s.setPublicProfile : null,
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Show places I support'),
-            value: _showSupported,
-            onChanged: (v) => setState(() => _showSupported = v),
+            value: s.showSupported,
+            onChanged: ready ? s.setShowSupported : null,
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Attach location to my stories'),
             subtitle: const Text('Only the place, never your live location'),
-            value: _shareLocation,
-            onChanged: (v) => setState(() => _shareLocation = v),
+            value: s.shareLocation,
+            onChanged: ready ? s.setShareLocation : null,
           ),
         ],
       ),
