@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
 import '../models/app_models.dart';
@@ -10,6 +11,7 @@ import '../providers/tab_navigator.dart';
 import '../services/location_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/place_picker.dart';
+import '../widgets/places_map.dart';
 import '../widgets/reward_dialog.dart';
 import '../widgets/story_card.dart';
 import 'place_detail_screen.dart';
@@ -87,6 +89,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final radiusKm = context.watch<SettingsProvider>().radiusKm;
     double km(Place p) => liveDistanceKm(p, user);
     final nearby = [...content.places]..sort((a, b) => km(a).compareTo(km(b)));
+    final inRadius = nearby.where((p) => km(p) <= radiusKm).toList();
 
     return SafeArea(
       child: RefreshIndicator(
@@ -214,8 +217,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
             const SizedBox(height: 10),
             _MapPreview(
               // Counts gems within the Discovery radius (Profile > Preferences).
-              label: '${nearby.where((p) => km(p) <= radiusKm).length} gems'
+              label: '${inRadius.length} gems'
                   '${content.mysteryAccepted ? ' and 1 mission' : ''} nearby',
+              // The gems within the radius; all of them if none are that close.
+              places: inRadius.isEmpty ? nearby : inRadius,
+              userLocation: user,
               onTap: () => _openTab(HomeTabs.explore),
             ),
             const SizedBox(height: 24),
@@ -749,10 +755,19 @@ class _GemCard extends StatelessWidget {
 
 /// A drawn stand-in for the map. Replace with a small GoogleMap widget
 /// when F-04 (map-based discovery) is built.
+/// "Gems around you": a small, still map (Explore's PlacesMap) with the
+/// nearby gems and your position. Tapping it opens Explore.
 class _MapPreview extends StatelessWidget {
-  const _MapPreview({required this.label, required this.onTap});
+  const _MapPreview({
+    required this.label,
+    required this.places,
+    required this.userLocation,
+    required this.onTap,
+  });
 
   final String label;
+  final List<Place> places;
+  final LatLng? userLocation;
   final VoidCallback onTap;
 
   @override
@@ -761,24 +776,32 @@ class _MapPreview extends StatelessWidget {
       color: const Color(0xFFE4EFEA),
       borderRadius: BorderRadius.circular(18),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: SizedBox(
-          height: 160,
-          child: Stack(
-            children: [
-              Positioned.fill(child: CustomPaint(painter: _StreetsPainter())),
-              const Align(alignment: Alignment(-0.6, -0.4), child: _Pin(color: AppColors.terracotta)),
-              const Align(alignment: Alignment(0.3, -0.6), child: _Pin(color: AppColors.terracotta)),
-              const Align(
-                alignment: Alignment(0.7, 0.3),
-                child: _Pin(color: AppColors.teal, icon: Icons.question_mark),
+      child: SizedBox(
+        height: 160,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: PlacesMap<Place>(
+                // Rebuilt (and re-fitted) when the gems or GPS change.
+                key: ValueKey('${places.map((p) => p.id).join('|')}|${userLocation != null}'),
+                places: places,
+                latLngOf: (p) => LatLng(p.lat, p.lng),
+                userLocation: userLocation,
+                fitPadding: const EdgeInsets.fromLTRB(30, 40, 30, 30),
+                interactive: false,
               ),
-              const Align(alignment: Alignment(-0.1, 0.5), child: _Pin(color: AppColors.terracotta)),
-              const Align(alignment: Alignment(0.0, 0.05), child: _MeDot()),
-              Positioned(
-                left: 12,
-                bottom: 12,
+            ),
+            // Whole card is one button that opens Explore.
+            Positioned.fill(
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(onTap: onTap),
+              ),
+            ),
+            Positioned(
+              left: 12,
+              bottom: 12,
+              child: IgnorePointer(
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
@@ -795,70 +818,12 @@ class _MapPreview extends StatelessWidget {
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
-}
-
-class _Pin extends StatelessWidget {
-  const _Pin({required this.color, this.icon = Icons.place});
-
-  final Color color;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 30,
-      height: 30,
-      decoration: BoxDecoration(
-        color: color,
-        shape: BoxShape.circle,
-        border: Border.all(color: Colors.white, width: 2),
-      ),
-      child: Icon(icon, size: 16, color: Colors.white),
-    );
-  }
-}
-
-class _MeDot extends StatelessWidget {
-  const _MeDot();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 16,
-      height: 16,
-      decoration: BoxDecoration(
-        color: const Color(0xFF2F6FED),
-        shape: BoxShape.circle,
-        border: Border.all(color: Colors.white, width: 3),
-      ),
-    );
-  }
-}
-
-class _StreetsPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final road = Paint()
-      ..color = Colors.white
-      ..strokeWidth = 10
-      ..strokeCap = StrokeCap.round;
-    final lane = Paint()
-      ..color = Colors.white
-      ..strokeWidth = 5;
-    canvas.drawLine(Offset(0, size.height * 0.55), Offset(size.width, size.height * 0.45), road);
-    canvas.drawLine(Offset(size.width * 0.4, 0), Offset(size.width * 0.55, size.height), road);
-    canvas.drawLine(Offset(size.width * 0.8, 0), Offset(size.width * 0.75, size.height), lane);
-    canvas.drawLine(Offset(0, size.height * 0.15), Offset(size.width * 0.45, size.height * 0.2), lane);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _SectionTitle extends StatelessWidget {

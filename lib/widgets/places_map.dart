@@ -16,6 +16,7 @@ class PlacesMap<T> extends StatelessWidget {
     this.userLocation,
     this.fitPadding = const EdgeInsets.all(40),
     this.onPlaceTap,
+    this.interactive = true,
   });
 
   final List<T> places;
@@ -24,6 +25,10 @@ class PlacesMap<T> extends StatelessWidget {
   final LatLng? userLocation;
   final EdgeInsets fitPadding;
   final void Function(T place)? onPlaceTap;
+
+  /// False for a still preview (e.g. on Home): no dragging or zooming, so
+  /// the page around it scrolls normally.
+  final bool interactive;
 
   @override
   Widget build(BuildContext context) {
@@ -43,8 +48,10 @@ class PlacesMap<T> extends StatelessWidget {
             : null,
         minZoom: 3,
         maxZoom: 19,
-        interactionOptions: const InteractionOptions(
-          flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+        interactionOptions: InteractionOptions(
+          flags: interactive
+              ? InteractiveFlag.all & ~InteractiveFlag.rotate
+              : InteractiveFlag.none,
         ),
       ),
       children: [
