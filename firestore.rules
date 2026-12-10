@@ -1,0 +1,101 @@
+// Cloud Firestore security rules for LocalLegends (project locallegends-405ea).
+//
+// This file is the copy kept in Git (LA2 Worksheet D). The live rules are
+// in the Firebase console: Firestore Database > Rules. After changing this
+// file, paste the whole file there and click Publish, so both stay the same.
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Username -> { uid, email }. Must be readable BEFORE log-in so the app
+    // can find the email for a username. Single GETs only, no listing.
+    match /usernames/{username} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if request.auth != null
+                    && request.resource.data.uid == request.auth.uid
+                    && username.matches('^[a-z0-9_]{3,20}$');
+      allow update: if false;
+      // Lets sign-up roll back if writing the profile fails.
+      allow delete: if request.auth != null
+                    && resource.data.uid == request.auth.uid;
+    }
+
+    match /users/{uid} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null && request.auth.uid == uid;
+      allow delete: if false;
+
+      // Points, supported places, mission progress, drafts.
+      // Only the owner can read or write these.
+      match /private/{docId} {
+        allow read, write: if request.auth != null && request.auth.uid == uid;
+      }
+
+      // One record per completed mission, so points count only once.
+      // Can be created but never changed or deleted.
+      match /completions/{completionId} {
+        allow read, create: if request.auth != null && request.auth.uid == uid;
+        allow update, delete: if false;
+      }
+    }
+
+    // Story-based reviews (F-03). Everyone logged in can read them.
+    match /stories/{storyId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+                    && request.resource.data.authorUid == request.auth.uid
+                    && request.resource.data.text is string
+                    && request.resource.data.text.size() >= 1
+                    && request.resource.data.text.size() <= 1000
+                    && request.resource.data.placeName is string;
+      allow update: if false;
+      allow delete: if request.auth != null
+                    && resource.data.authorUid == request.auth.uid;
+    }
+
+    // Places shown as pins on the map.
+    // TEMPORARY write access while seeding. Once the real places are
+    // uploaded (plan D1), change `write` to: allow write: if false;
+    match /places/{placeId} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null;
+    }
+
+    // Neighborhood Transformation collections (F-08).
+    // TEMPORARY until the team decides who may add photos (P13):
+    // any signed-in user can start a collection or add a year, as themselves.
+    match /collections/{collectionId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 1
+        && request.resource.data.title.size() <= 80;
+
+      match /entries/{entryId} {
+        allow read: if request.auth != null;
+        allow create: if request.auth != null
+          && request.resource.data.uploadedBy == request.auth.uid
+          && request.resource.data.year is int
+          && request.resource.data.year >= 1800
+          && request.resource.data.year <= 2100
+          && request.resource.data.caption is string
+          && request.resource.data.caption.size() <= 200;
+      }
+    }
+
+    // Photos saved as bytes by PhotoService (Collections, later stories).
+    // A Firestore document is at most 1 MB; the app keeps photos under 700 KB.
+    match /photos/{photoId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.data is bytes
+        && request.resource.data.data.size() <= 700 * 1024;
+      allow delete: if request.auth != null
+        && resource.data.ownerUid == request.auth.uid;
+    }
+  }
+}
