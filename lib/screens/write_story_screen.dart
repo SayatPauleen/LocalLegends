@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../models/app_models.dart';
@@ -6,11 +9,13 @@ import '../models/dashboard_models.dart';
 import '../providers/content_provider.dart';
 import '../providers/location_provider.dart';
 import '../services/location_service.dart';
+import '../services/photo_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/reward_dialog.dart';
+import '../widgets/stored_photo.dart';
 
 /// What the editor returns to the screen that opened it.
-enum _StoryOutcome { posted, savedDraft, discarded }
+enum _StoryOutcome { posted, savedDraft, photoFailedDraft, discarded }
 
 class _EditorResult {
   const _EditorResult(this.outcome, [this.rewards = const []]);
@@ -39,6 +44,8 @@ class WriteStoryScreen extends StatefulWidget {
         await showRewards(context, result.rewards);
       case _StoryOutcome.savedDraft:
         showMessage(context, 'Draft saved. Find it in Profile > Drafts.');
+      case _StoryOutcome.photoFailedDraft:
+        showMessage(context, 'Photo upload failed. Saved as draft.');
       case _StoryOutcome.discarded:
         showMessage(context, 'Story discarded.');
     }
@@ -58,11 +65,20 @@ class _WriteStoryScreenState extends State<WriteStoryScreen> {
   bool _busy = false;
   bool _placeMissing = false;
 
+  /// Photos already saved in photos/{id} (from the draft, or saved while
+  /// posting), and photos picked but not saved yet.
+  final List<String> _savedPhotoIds = [];
+  final List<Uint8List> _newPhotos = [];
+  bool _picking = false;
+
+  int get _photoCount => _savedPhotoIds.length + _newPhotos.length;
+
   @override
   void initState() {
     super.initState();
     final d = widget.draft;
     _draftId = d?.id;
+    _savedPhotoIds.addAll(d?.photoIds ?? const []);
     _story = TextEditingController(text: d?.text ?? '');
     _met = TextEditingController(text: d?.whoTheyMet ?? '');
     _special = TextEditingController(text: d?.whatMakesItSpecial ?? '');
@@ -86,7 +102,90 @@ class _WriteStoryScreenState extends State<WriteStoryScreen> {
   bool get _hasText =>
       _story.text.trim().isNotEmpty ||
       _met.text.trim().isNotEmpty ||
-      _special.text.trim().isNotEmpty;
+      _special.text.trim().isNotEmpty ||
+      _photoCount > 0;
+
+  /// Camera or gallery, then Pauleen's PhotoService shrinks the photo.
+  Future<void> _addPhoto() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Take a photo'),
+              onTap: () => Navigator.pop(ctx, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Choose from gallery'),
+              onTap: () => Navigator.pop(ctx, ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null || !mounted) return;
+    setState(() => _picking = true);
+    try {
+      final bytes = await context.read<PhotoService>().pick(source);
+      if (bytes != null && mounted) setState(() => _newPhotos.add(bytes));
+    } on PhotoTooLargeException catch (e) {
+      if (mounted) showMessage(context, e.toString());
+    } catch (e) {
+      debugPrint('Could not pick a photo: $e');
+      if (mounted) {
+        showMessage(context, 'Could not open the camera or gallery. Check the app permissions.');
+      }
+    } finally {
+      if (mounted) setState(() => _picking = false);
+    }
+  }
+
+  /// Saves the picked photos. Returns false if any of them failed; the ones
+  /// that worked are kept in [_savedPhotoIds] either way.
+  Future<bool> _saveNewPhotos() async {
+    if (_newPhotos.isEmpty) return true;
+    final uid = context.read<ContentProvider>().uid;
+    if (uid == null) return false;
+    final photos = context.read<PhotoService>();
+    var allSaved = true;
+    for (final bytes in [..._newPhotos]) {
+      try {
+        final id = await photos.save(bytes, ownerUid: uid, usedFor: 'story');
+        _savedPhotoIds.add(id);
+        _newPhotos.remove(bytes);
+      } catch (e) {
+        debugPrint('Could not save a story photo: $e');
+        allSaved = false;
+      }
+    }
+    return allSaved;
+  }
+
+  /// Keeps the story as a draft when a photo could not be saved.
+  Future<void> _keepAsDraft(Place place) async {
+    try {
+      await context.read<ContentProvider>().saveDraft(
+            draftId: _draftId,
+            place: place,
+            text: _story.text,
+            whoTheyMet: _met.text,
+            whatMakesItSpecial: _special.text,
+            photoIds: _savedPhotoIds,
+          );
+      if (mounted) Navigator.of(context).pop(const _EditorResult(_StoryOutcome.photoFailedDraft));
+    } catch (e) {
+      debugPrint('Could not save draft: $e');
+      if (mounted) {
+        setState(() => _busy = false);
+        showMessage(context, 'Could not save your story. Check your connection and try again.');
+      }
+    }
+  }
 
   Future<void> _pickPlace() async {
     // Nearest first, with the live distance from GPS when it's known.
@@ -133,6 +232,11 @@ class _WriteStoryScreenState extends State<WriteStoryScreen> {
     if (place == null || !valid) return;
 
     setState(() => _busy = true);
+    if (!await _saveNewPhotos()) {
+      if (mounted) await _keepAsDraft(place);
+      return;
+    }
+    if (!mounted) return;
     try {
       final rewards = await context.read<ContentProvider>().publishStory(
             place: place,
@@ -140,6 +244,7 @@ class _WriteStoryScreenState extends State<WriteStoryScreen> {
             whoTheyMet: _met.text,
             whatMakesItSpecial: _special.text,
             fromDraftId: _draftId,
+            photoIds: _savedPhotoIds,
           );
       if (mounted) Navigator.of(context).pop(_EditorResult(_StoryOutcome.posted, rewards));
     } catch (e) {
@@ -162,12 +267,18 @@ class _WriteStoryScreenState extends State<WriteStoryScreen> {
       return;
     }
     setState(() => _busy = true);
+    if (!await _saveNewPhotos()) {
+      if (mounted) await _keepAsDraft(place);
+      return;
+    }
+    if (!mounted) return;
     await context.read<ContentProvider>().saveDraft(
           draftId: _draftId,
           place: place,
           text: _story.text,
           whoTheyMet: _met.text,
           whatMakesItSpecial: _special.text,
+          photoIds: _savedPhotoIds,
         );
     if (mounted) Navigator.of(context).pop(const _EditorResult(_StoryOutcome.savedDraft));
   }
@@ -276,6 +387,16 @@ class _WriteStoryScreenState extends State<WriteStoryScreen> {
                   labelText: 'What makes it special? (optional)',
                 ),
               ),
+              const SizedBox(height: 12),
+              _PhotoRow(
+                savedIds: _savedPhotoIds,
+                newPhotos: _newPhotos,
+                picking: _picking,
+                enabled: !_busy && !_picking,
+                onAdd: _photoCount < ContentProvider.maxStoryPhotos ? _addPhoto : null,
+                onRemoveSaved: (id) => setState(() => _savedPhotoIds.remove(id)),
+                onRemoveNew: (bytes) => setState(() => _newPhotos.remove(bytes)),
+              ),
               const SizedBox(height: 20),
               FilledButton(
                 onPressed: _busy ? null : _post,
@@ -318,6 +439,117 @@ class _WriteStoryScreenState extends State<WriteStoryScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// "Photos (up to 5)": thumbnails with a remove button, then an Add tile.
+class _PhotoRow extends StatelessWidget {
+  const _PhotoRow({
+    required this.savedIds,
+    required this.newPhotos,
+    required this.picking,
+    required this.enabled,
+    required this.onAdd,
+    required this.onRemoveSaved,
+    required this.onRemoveNew,
+  });
+
+  final List<String> savedIds;
+  final List<Uint8List> newPhotos;
+  final bool picking;
+  final bool enabled;
+  final VoidCallback? onAdd;
+  final ValueChanged<String> onRemoveSaved;
+  final ValueChanged<Uint8List> onRemoveNew;
+
+  static const double _size = 84;
+
+  Widget _thumb(Widget image, VoidCallback onRemove) {
+    return Stack(
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: SizedBox(width: _size, height: _size, child: image),
+        ),
+        Positioned(
+          top: 2,
+          right: 2,
+          child: Material(
+            color: Colors.black54,
+            shape: const CircleBorder(),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: enabled ? onRemove : null,
+              child: const Padding(
+                padding: EdgeInsets.all(3),
+                child: Icon(Icons.close, size: 16, color: Colors.white),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final count = savedIds.length + newPhotos.length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Photos ($count of ${ContentProvider.maxStoryPhotos}, optional)',
+          style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink),
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: _size,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              for (final id in savedIds) ...[
+                _thumb(StoredPhoto(photoId: id), () => onRemoveSaved(id)),
+                const SizedBox(width: 8),
+              ],
+              for (final bytes in newPhotos) ...[
+                _thumb(Image.memory(bytes, fit: BoxFit.cover), () => onRemoveNew(bytes)),
+                const SizedBox(width: 8),
+              ],
+              if (onAdd != null)
+                Material(
+                  color: AppColors.cream,
+                  borderRadius: BorderRadius.circular(12),
+                  child: InkWell(
+                    onTap: enabled ? onAdd : null,
+                    borderRadius: BorderRadius.circular(12),
+                    child: SizedBox(
+                      width: _size,
+                      height: _size,
+                      child: picking
+                          ? const Center(
+                              child: SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              ),
+                            )
+                          : const Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.add_a_photo_outlined, color: AppColors.terracotta),
+                                SizedBox(height: 4),
+                                Text('Add photo',
+                                    style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                              ],
+                            ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

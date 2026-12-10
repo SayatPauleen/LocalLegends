@@ -5,6 +5,7 @@ import '../models/dashboard_models.dart';
 import '../providers/content_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/reward_dialog.dart';
+import '../widgets/story_photos.dart';
 import 'place_detail_screen.dart';
 
 /// The full story: text, who they met, what makes the place special,
@@ -67,6 +68,10 @@ class StoryDetailScreen extends StatelessWidget {
               ),
             ],
           ),
+          if (story.photoIds.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            StoryPhotos(photoIds: story.photoIds, height: 220),
+          ],
           const SizedBox(height: 18),
           Text(
             story.excerpt,

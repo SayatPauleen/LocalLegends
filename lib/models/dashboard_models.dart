@@ -46,6 +46,7 @@ class Story {
     this.whoTheyMet,
     this.whatMakesItSpecial,
     this.createdAt,
+    this.photoIds = const [],
   });
 
   final String id;
@@ -64,6 +65,9 @@ class Story {
   final String? whoTheyMet;
   final String? whatMakesItSpecial;
   final DateTime? createdAt;
+
+  /// Ids of the story's photos in photos/{id} (see PhotoService), at most 5.
+  final List<String> photoIds;
 }
 
 /// A Mystery Mission clue (F-07). [placeId] is the place the clue points

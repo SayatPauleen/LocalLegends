@@ -59,13 +59,57 @@ void main() {
   test('posting a story shows on Home and Profile and gives points', () async {
     final c = await loggedIn();
     final lomi = c.placeById('p1')!;
-    final rewards = await c.publishStory(place: lomi, text: 'Best lomi in town.');
+    final rewards =
+        await c.publishStory(place: lomi, text: 'Best lomi in town.', photoIds: ['ph1']);
 
     expect(rewards.first.points, 30);
     expect(c.myStories, hasLength(1));
     expect(c.feedStories.first.excerpt, 'Best lomi in town.');
     expect(c.storiesForPlace(lomi).first.authorName, 'Pauleen');
     expect(c.badges.firstWhere((b) => b.icon == 'story').unlocked, isTrue);
+  });
+
+  test('story photos: kept on the story, d2 needs at least one, max 5', () async {
+    final c = await loggedIn();
+    final p = c.places.first;
+
+    final none = await c.publishStory(place: p, text: 'No photos');
+    expect(none, isEmpty); // d2 asks for a photo
+    expect(c.myStories.single.photoIds, isEmpty);
+
+    final withPhotos = await c.publishStory(place: p, text: 'Two photos', photoIds: ['a', 'b']);
+    expect(withPhotos.single.points, 30);
+    expect(c.myStories.first.photoIds, ['a', 'b']);
+
+    await expectLater(
+      c.publishStory(place: p, text: 'Too many', photoIds: ['1', '2', '3', '4', '5', '6']),
+      throwsArgumentError,
+    );
+  });
+
+  test('story photo ids survive saving to Firestore and back', () {
+    final s = Story(
+      id: '',
+      placeName: 'Lomi stall',
+      category: GemCategory.streetFood,
+      authorName: 'Pauleen',
+      excerpt: 'Hi',
+      distanceKm: 1,
+      supportCount: 0,
+      postedAgo: 'Just now',
+      photoIds: const ['a', 'b'],
+    );
+    expect(storyFromMap('s1', storyToMap(s)).photoIds, ['a', 'b']);
+    // Stories saved before photos existed.
+    final old = Map.of(storyToMap(s))..remove('photoIds');
+    expect(storyFromMap('s2', old).photoIds, isEmpty);
+  });
+
+  test('a draft keeps its saved photos after logging back in', () async {
+    final c = await loggedIn();
+    await c.saveDraft(place: c.places.first, text: 'Later', photoIds: ['a']);
+    final again = await loggedIn();
+    expect(again.drafts.single.photoIds, ['a']);
   });
 
   test('empty stories are rejected', () async {
@@ -89,7 +133,7 @@ void main() {
     final c = await loggedIn();
     await c.toggleSupport('p1'); // d3
     await c.checkIn(place(c, GemCategory.streetFood)); // d1
-    await c.publishStory(place: c.places.first, text: 'Hello'); // d2
+    await c.publishStory(place: c.places.first, text: 'Hello', photoIds: ['ph1']); // d2
     final w3 = c.missions.firstWhere((m) => m.id == 'w3');
     expect(w3.done, 3);
     expect(c.dailyMissionsDone, 3);

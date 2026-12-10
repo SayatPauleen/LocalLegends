@@ -154,6 +154,7 @@ class StoryDraft {
     this.whoTheyMet = '',
     this.whatMakesItSpecial = '',
     this.savedAt,
+    this.photoIds = const [],
   });
 
   final String id;
@@ -164,6 +165,9 @@ class StoryDraft {
   final String whoTheyMet;
   final String whatMakesItSpecial;
   final DateTime? savedAt;
+
+  /// Photos already saved for this draft (ids in photos/{id}).
+  final List<String> photoIds;
 }
 
 /// Points earned from one action, shown in the "Mission completed" dialog.

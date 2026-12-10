@@ -42,6 +42,9 @@ class ContentProvider extends ChangeNotifier {
 
   static const maxStoryLength = 1000;
 
+  /// Photos per story (plan B4).
+  static const maxStoryPhotos = 5;
+
   /// Mystery Mission points by the category of the clue's place.
   static int mysteryPointsFor(GemCategory category) {
     switch (category) {
@@ -319,12 +322,16 @@ class ContentProvider extends ChangeNotifier {
     String whoTheyMet = '',
     String whatMakesItSpecial = '',
     String? fromDraftId,
+    List<String> photoIds = const [],
   }) async {
     final uid = _uid;
     if (uid == null) throw StateError('Log in first.');
     final body = text.trim();
     if (body.isEmpty || body.length > maxStoryLength) {
       throw ArgumentError('A story needs 1 to $maxStoryLength characters.');
+    }
+    if (photoIds.length > maxStoryPhotos) {
+      throw ArgumentError('A story can have up to $maxStoryPhotos photos.');
     }
     final now = _clock();
     final draft = Story(
@@ -341,11 +348,13 @@ class ContentProvider extends ChangeNotifier {
       supportCount: 0,
       postedAgo: 'Just now',
       createdAt: now,
+      photoIds: List.unmodifiable(photoIds),
     );
     final saved = await _store.publishStory(draft);
     _communityStories = [saved, ..._communityStories];
     if (fromDraftId != null) _drafts.removeWhere((d) => d.id == fromDraftId);
-    final rewards = _progress('d2');
+    // Daily mission d2 asks for a story with at least one photo.
+    final rewards = photoIds.isEmpty ? <MissionReward>[] : _progress('d2');
     return _onlyNew(rewards, await _save());
   }
 
@@ -363,6 +372,7 @@ class ContentProvider extends ChangeNotifier {
           whoTheyMet: d.whoTheyMet,
           whatMakesItSpecial: d.whatMakesItSpecial,
           savedAt: d.savedAt,
+          photoIds: d.photoIds,
           savedAgo: d.savedAt == null ? d.savedAgo : 'Saved ${timeAgo(d.savedAt!, now: now).toLowerCase()}',
         ),
     ];
@@ -375,6 +385,7 @@ class ContentProvider extends ChangeNotifier {
     required String text,
     String whoTheyMet = '',
     String whatMakesItSpecial = '',
+    List<String> photoIds = const [],
   }) async {
     final id = draftId ?? 'dr${_clock().microsecondsSinceEpoch}';
     final draft = StoryDraft(
@@ -386,6 +397,7 @@ class ContentProvider extends ChangeNotifier {
       whatMakesItSpecial: whatMakesItSpecial.trim(),
       savedAgo: 'Saved just now',
       savedAt: _clock(),
+      photoIds: List.unmodifiable(photoIds),
     );
     final i = _drafts.indexWhere((d) => d.id == id);
     if (i >= 0) {
@@ -680,6 +692,7 @@ class ContentProvider extends ChangeNotifier {
               'whoTheyMet': d.whoTheyMet,
               'whatMakesItSpecial': d.whatMakesItSpecial,
               'savedAt': d.savedAt?.millisecondsSinceEpoch,
+              if (d.photoIds.isNotEmpty) 'photoIds': d.photoIds,
             },
         ],
         'badges': Map<String, int>.from(_earnedBadges),
@@ -727,6 +740,7 @@ class ContentProvider extends ChangeNotifier {
         whatMakesItSpecial: d['whatMakesItSpecial'] as String? ?? '',
         savedAgo: 'Saved earlier',
         savedAt: savedMs == null ? null : DateTime.fromMillisecondsSinceEpoch(savedMs),
+        photoIds: [for (final id in (d['photoIds'] as List? ?? const [])) if (id is String) id],
       ));
     }
     _rollPeriods();

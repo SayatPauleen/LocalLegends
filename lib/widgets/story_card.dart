@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/dashboard_models.dart';
 import '../theme/app_theme.dart';
+import 'stored_photo.dart';
 
 /// One story in the feed. Shows the story text and a support count,
 /// never a star rating.
@@ -62,6 +63,43 @@ class StoryCard extends StatelessWidget {
                   ),
                 ],
               ),
+              if (story.photoIds.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                // The first photo; the story page shows all of them.
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: SizedBox(
+                    height: 150,
+                    width: double.infinity,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        StoredPhoto(photoId: story.photoIds.first),
+                        if (story.photoIds.length > 1)
+                          Positioned(
+                            right: 8,
+                            bottom: 8,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: Colors.black54,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                '+${story.photoIds.length - 1}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 10),
               Text(
                 story.excerpt,
