@@ -1,6 +1,8 @@
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../models/app_models.dart';
+
 enum LocationStatus { loading, granted, denied, deniedForever, serviceOff }
 
 class LocationService {
@@ -43,3 +45,9 @@ class LocationService {
 
 double distanceBetweenKm(LatLng a, LatLng b) =>
     const Distance().distance(a, b) / 1000;
+
+/// Distance from the user to [place]. Falls back to the place's stored
+/// `distanceKm` while the user's position isn't known (GPS off or loading).
+double liveDistanceKm(Place place, LatLng? user) => user == null
+    ? place.distanceKm
+    : distanceBetweenKm(user, LatLng(place.lat, place.lng));
