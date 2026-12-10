@@ -11,6 +11,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../services/location_service.dart';
 import '../services/mystery_check.dart';
+import '../services/visit_check.dart';
 
 /// Shared state for every tab, so an action on one screen shows up on the
 /// others right away:
@@ -424,7 +425,23 @@ class ContentProvider extends ChangeNotifier {
 
   int checkInsFor(GemCategory category) => _checkInsByCategory[category] ?? 0;
 
-  /// "I visited this place". Counts once per place per day.
+  /// "I visited" on a place page. [userLocation] is the phone's position,
+  /// or null if it isn't known. Checks in only within [visitRadiusKm] of
+  /// the place (see [checkVisit]); otherwise nothing is recorded.
+  Future<VisitResult> visitPlace(Place place, {required LatLng? userLocation}) async {
+    final check = checkVisit(
+      checkedInToday: checkedInToday(place.id),
+      distanceKm: userLocation == null
+          ? null
+          : distanceBetweenKm(userLocation, LatLng(place.lat, place.lng)),
+    );
+    if (check != VisitCheck.ok) return VisitResult(check);
+    return VisitResult(check, await checkIn(place));
+  }
+
+  /// Records a check-in, without a location check. Counts once per place
+  /// per day. Used by [visitPlace] and by a solved Mystery Mission (which
+  /// has its own, wider location check).
   Future<List<MissionReward>> checkIn(Place place) async {
     if (checkedInToday(place.id)) return const [];
     _lastCheckIn[place.id] = _dayKey(_clock());

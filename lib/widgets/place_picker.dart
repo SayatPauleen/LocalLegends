@@ -59,7 +59,7 @@ Future<void> finishMysteryMission(BuildContext context) async {
     await showRewards(context, result.rewards);
   } else if (result.check == MysteryCheck.noLocation &&
       location.status != LocationStatus.granted) {
-    await _askToTurnOnLocation(context, location);
+    await askToTurnOnLocation(context, location);
   } else {
     final text = result.check == MysteryCheck.noLocation
         ? 'Still finding your location. Try again in a moment.'
@@ -70,7 +70,9 @@ Future<void> finishMysteryMission(BuildContext context) async {
   }
 }
 
-Future<void> _askToTurnOnLocation(BuildContext context, LocationProvider location) {
+/// "Location is off" dialog with an Open settings button. Used by the
+/// Mystery Mission and by "I visited" on a place page.
+Future<void> askToTurnOnLocation(BuildContext context, LocationProvider location) {
   return showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(

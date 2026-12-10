@@ -8,6 +8,7 @@ import 'package:local_legends/providers/tab_navigator.dart';
 import 'package:local_legends/services/directions.dart';
 import 'package:local_legends/services/location_service.dart';
 import 'package:local_legends/services/mystery_check.dart';
+import 'package:local_legends/services/visit_check.dart';
 
 /// Checks that the Home features are connected: one action updates points,
 /// missions, badges and the other tabs, and everything is saved.
@@ -168,6 +169,42 @@ void main() {
     expect(uri.host, 'www.google.com');
     expect(uri.path, '/maps/dir/');
     expect(uri.queryParameters, {'api': '1', 'destination': '${p.lat},${p.lng}'});
+  });
+
+  test('checkVisit: the rules, without GPS', () {
+    expect(checkVisit(checkedInToday: false, distanceKm: 0.05), VisitCheck.ok);
+    expect(checkVisit(checkedInToday: false, distanceKm: 0.2), VisitCheck.ok); // the edge
+    expect(checkVisit(checkedInToday: false, distanceKm: 0.21), VisitCheck.tooFar);
+    expect(checkVisit(checkedInToday: false, distanceKm: null), VisitCheck.noLocation);
+    expect(checkVisit(checkedInToday: true, distanceKm: 0.05), VisitCheck.alreadyToday);
+  });
+
+  test('"I visited" at the place checks in and completes d1', () async {
+    final c = await loggedIn();
+    final stall = place(c, GemCategory.streetFood);
+    final result = await c.visitPlace(stall, userLocation: at(stall));
+    expect(result.check, VisitCheck.ok);
+    expect(result.rewards.single.completionId, startsWith('d1_'));
+    expect(c.checkedInToday(stall.id), isTrue);
+    expect(c.checkInsFor(GemCategory.streetFood), 1);
+
+    final again = await c.visitPlace(stall, userLocation: at(stall));
+    expect(again.check, VisitCheck.alreadyToday);
+    expect(c.checkInsFor(GemCategory.streetFood), 1);
+  });
+
+  test('"I visited" from far away or without location records nothing', () async {
+    final c = await loggedIn();
+    final stall = place(c, GemCategory.streetFood);
+    // About 330 m north of the stall.
+    final far = await c.visitPlace(stall, userLocation: LatLng(stall.lat + 0.003, stall.lng));
+    expect(far.check, VisitCheck.tooFar);
+    final none = await c.visitPlace(stall, userLocation: null);
+    expect(none.check, VisitCheck.noLocation);
+
+    expect(c.checkedInToday(stall.id), isFalse);
+    expect(c.checkInsFor(GemCategory.streetFood), 0);
+    expect(c.points, 0);
   });
 
   test('checkMystery: the rules, without GPS', () {

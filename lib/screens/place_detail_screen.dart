@@ -7,7 +7,9 @@ import '../providers/content_provider.dart';
 import '../providers/location_provider.dart';
 import '../services/directions.dart';
 import '../services/location_service.dart';
+import '../services/visit_check.dart';
 import '../theme/app_theme.dart';
+import '../widgets/place_picker.dart';
 import '../widgets/reward_dialog.dart';
 import '../widgets/story_card.dart';
 import 'story_detail_screen.dart';
@@ -26,14 +28,35 @@ class PlaceDetailScreen extends StatelessWidget {
     );
   }
 
+  /// "I visited": checks in only if the phone is at the place (see
+  /// [checkVisit]); otherwise says why not.
   Future<void> _checkIn(BuildContext context) async {
     final content = context.read<ContentProvider>();
-    final rewards = await content.checkIn(place);
+    final location = context.read<LocationProvider>();
+    if (location.status != LocationStatus.granted) {
+      // Asks again, and picks up a change the user made in Settings.
+      await location.start();
+      if (!context.mounted) return;
+    }
+    final result = await content.visitPlace(place, userLocation: location.userLocation);
     if (!context.mounted) return;
-    if (rewards.isEmpty) {
-      showMessage(context, 'Checked in at ${place.name}. Thanks for visiting!');
+
+    if (result.check == VisitCheck.ok) {
+      if (result.rewards.isEmpty) {
+        showMessage(context, 'Checked in at ${place.name}. Thanks for visiting!');
+      } else {
+        await showRewards(context, result.rewards);
+      }
+    } else if (result.check == VisitCheck.noLocation &&
+        location.status != LocationStatus.granted) {
+      await askToTurnOnLocation(context, location);
     } else {
-      await showRewards(context, rewards);
+      showMessage(
+        context,
+        result.check == VisitCheck.noLocation
+            ? 'Still finding your location. Try again in a moment.'
+            : visitCheckMessage(result.check),
+      );
     }
   }
 
