@@ -70,7 +70,8 @@ class SampleContentRepository {
         Mission(
           id: 'd2',
           title: 'Share one story about a local spot',
-          detail: 'At least one photo',
+          // Back to "At least one photo" once stories can have photos (plan B4).
+          detail: 'About a place you visited',
           points: 30,
           period: MissionPeriod.daily,
         ),
