@@ -6,6 +6,7 @@ import '../providers/content_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/add_collection_photo_sheet.dart';
 import '../widgets/stored_photo.dart';
+import 'collection_detail_screen.dart';
 
 /// Collections tab: Neighborhood Transformation timelines showing how a
 /// business, town or city changed over the years.
@@ -107,83 +108,91 @@ class _CollectionCardState extends State<_CollectionCard> {
     final then = c.timeline.first;
     final now = c.timeline[_era];
 
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
+    // Tapping the card (outside the slider and button) opens its page.
+    return Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+        onTap: () => CollectionDetailScreen.open(context, c.id),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: _PhotoBox(label: 'Then', year: then.year, photoId: then.photoId),
+              Row(
+                children: [
+                  Expanded(
+                    child: _PhotoBox(label: 'Then', year: then.year, photoId: then.photoId),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _PhotoBox(
+                      label: 'Era',
+                      year: now.year,
+                      photoId: now.photoId,
+                      highlight: true,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _PhotoBox(
-                  label: 'Era',
-                  year: now.year,
-                  photoId: now.photoId,
-                  highlight: true,
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      c.title,
+                      style: TextStyle(
+                          fontWeight: FontWeight.w700, fontSize: 15, color: AppColors.ink),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppColors.cream,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(c.kind.label,
+                        style: TextStyle(fontSize: 12, color: AppColors.terracotta)),
+                  ),
+                ],
+              ),
+              Text(
+                '${c.timeline.length} eras · ${c.fromYear}–${c.toYear}',
+                style: TextStyle(fontSize: 12, color: AppColors.muted),
+              ),
+              // A slider needs at least 2 years (a new collection may have 1).
+              if (c.timeline.length > 1)
+                Slider(
+                  value: _era.toDouble(),
+                  min: 0,
+                  max: (c.timeline.length - 1).toDouble(),
+                  divisions: c.timeline.length - 1,
+                  label: '${now.year}',
+                  activeColor: AppColors.terracotta,
+                  inactiveColor: AppColors.border,
+                  onChanged: (v) => setState(() => _era = v.round()),
+                ),
+              Text(
+                '${now.year}: ${now.caption}',
+                style: TextStyle(height: 1.4, color: AppColors.ink),
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: () => showAddCollectionPhotoSheet(context, collectionId: c.id),
+                  icon: const Icon(Icons.add_a_photo_outlined, size: 18),
+                  label: const Text('Add a photo'),
+                  style: TextButton.styleFrom(foregroundColor: AppColors.terracotta),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  c.title,
-                  style: TextStyle(
-                      fontWeight: FontWeight.w700, fontSize: 15, color: AppColors.ink),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppColors.cream,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(c.kind.label,
-                    style: TextStyle(fontSize: 12, color: AppColors.terracotta)),
-              ),
-            ],
-          ),
-          Text(
-            '${c.timeline.length} eras · ${c.fromYear}–${c.toYear}',
-            style: TextStyle(fontSize: 12, color: AppColors.muted),
-          ),
-          // A slider needs at least 2 years (a new collection may have 1).
-          if (c.timeline.length > 1)
-            Slider(
-              value: _era.toDouble(),
-              min: 0,
-              max: (c.timeline.length - 1).toDouble(),
-              divisions: c.timeline.length - 1,
-              label: '${now.year}',
-              activeColor: AppColors.terracotta,
-              inactiveColor: AppColors.border,
-              onChanged: (v) => setState(() => _era = v.round()),
-            ),
-          Text(
-            '${now.year}: ${now.caption}',
-            style: TextStyle(height: 1.4, color: AppColors.ink),
-          ),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              onPressed: () => showAddCollectionPhotoSheet(context, collectionId: c.id),
-              icon: const Icon(Icons.add_a_photo_outlined, size: 18),
-              label: const Text('Add a photo'),
-              style: TextButton.styleFrom(foregroundColor: AppColors.terracotta),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
