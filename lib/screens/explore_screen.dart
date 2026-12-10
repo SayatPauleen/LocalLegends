@@ -8,6 +8,7 @@ import '../models/dashboard_models.dart';
 import '../providers/content_provider.dart';
 import '../providers/tab_navigator.dart';
 import '../providers/location_provider.dart';
+import '../providers/settings_provider.dart';
 import '../services/location_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/place_tile.dart';
@@ -33,6 +34,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   late final TabNavigator _nav;
   String? _lastSig;
   bool _centeredOnUser = false;
+  bool _showAll = false; // true = ignore the Discovery radius
 
   @override
   void initState() {
@@ -91,7 +93,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final q = _query.trim().toLowerCase();
 
     // Filter, attach live distance, sort nearest first.
-    final ranked = [
+    final matches = [
       for (final p in context.watch<ContentProvider>().places)
         if ((_filter == null || p.category == _filter) &&
             (q.isEmpty ||
@@ -105,6 +107,15 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 : distanceBetweenKm(user, LatLng(p.lat, p.lng)),
           ),
     ]..sort((a, b) => a.km.compareTo(b.km));
+
+    // Only places within the Discovery radius (Profile > Preferences), once
+    // GPS is known. "Show all" lifts it, e.g. to find a farther place.
+    final radiusKm = context.watch<SettingsProvider>().radiusKm;
+    final useRadius = user != null && !_showAll;
+    final ranked =
+        useRadius ? matches.where((r) => r.km <= radiusKm).toList() : matches;
+    final outsideRadius = matches.length - ranked.length;
+    final radiusText = '${radiusKm.round()} km';
     final places = [for (final r in ranked) r.place];
 
     // Re-fit the camera when the search/filter result set changes.
@@ -291,22 +302,40 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             ),
                           ),
                           const SizedBox(height: 12),
-                          Text(
-                            '${places.length} places nearby',
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.ink,
-                            ),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  useRadius
+                                      ? '${places.length} places within $radiusText'
+                                      : '${places.length} places nearby',
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.ink,
+                                  ),
+                                ),
+                              ),
+                              if (user != null && (outsideRadius > 0 || _showAll))
+                                TextButton(
+                                  onPressed: () => setState(() => _showAll = !_showAll),
+                                  child: Text(_showAll
+                                      ? 'Within $radiusText'
+                                      : 'Show all (+$outsideRadius)'),
+                                ),
+                            ],
                           ),
                           const SizedBox(height: 10),
                           if (ranked.isEmpty)
-                            const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 32),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 32),
                               child: Text(
-                                'No places match. Try another word or category.',
+                                outsideRadius > 0
+                                    ? 'No places within $radiusText. Tap "Show all", '
+                                        'or change the radius in Profile > Preferences.'
+                                    : 'No places match. Try another word or category.',
                                 textAlign: TextAlign.center,
-                                style: TextStyle(color: AppColors.muted),
+                                style: const TextStyle(color: AppColors.muted),
                               ),
                             )
                           else
