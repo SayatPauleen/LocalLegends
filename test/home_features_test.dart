@@ -5,6 +5,7 @@ import 'package:local_legends/models/app_models.dart';
 import 'package:local_legends/models/dashboard_models.dart';
 import 'package:local_legends/providers/content_provider.dart';
 import 'package:local_legends/providers/tab_navigator.dart';
+import 'package:local_legends/services/directions.dart';
 import 'package:local_legends/services/location_service.dart';
 import 'package:local_legends/services/mystery_check.dart';
 
@@ -158,6 +159,15 @@ void main() {
     expect(liveDistanceKm(p, at(p)), 0);
     // About 3.3 km north of the place.
     expect(liveDistanceKm(p, LatLng(p.lat + 0.03, p.lng)), closeTo(3.3, 0.1));
+  });
+
+  test('directions link goes to the place in Google Maps', () async {
+    final c = await loggedIn();
+    final p = c.places.first;
+    final uri = directionsUri(p);
+    expect(uri.host, 'www.google.com');
+    expect(uri.path, '/maps/dir/');
+    expect(uri.queryParameters, {'api': '1', 'destination': '${p.lat},${p.lng}'});
   });
 
   test('checkMystery: the rules, without GPS', () {

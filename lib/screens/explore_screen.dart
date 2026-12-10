@@ -9,6 +9,7 @@ import '../providers/content_provider.dart';
 import '../providers/tab_navigator.dart';
 import '../providers/location_provider.dart';
 import '../providers/settings_provider.dart';
+import '../services/directions.dart';
 import '../services/location_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/place_tile.dart';
@@ -367,9 +368,25 @@ class _ExploreScreenState extends State<ExploreScreen> {
     showModalBottomSheet(
       context: context,
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      builder: (_) => Padding(
+      builder: (sheetContext) => Padding(
         padding: const EdgeInsets.all(16),
-        child: PlaceTile(place: place, distanceKm: km),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            PlaceTile(place: place, distanceKm: km),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: () => openDirections(sheetContext, place),
+              icon: const Icon(Icons.directions, size: 18),
+              label: const Text('Directions'),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(double.infinity, 44),
+                foregroundColor: AppColors.teal,
+                side: const BorderSide(color: AppColors.teal),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

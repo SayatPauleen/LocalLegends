@@ -5,6 +5,7 @@ import '../models/app_models.dart';
 import '../models/dashboard_models.dart';
 import '../providers/content_provider.dart';
 import '../providers/location_provider.dart';
+import '../services/directions.dart';
 import '../services/location_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/reward_dialog.dart';
@@ -115,6 +116,17 @@ class PlaceDetailScreen extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: () => openDirections(context, place),
+            icon: const Icon(Icons.directions, size: 18),
+            label: const Text('Directions'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(double.infinity, 46),
+              foregroundColor: AppColors.teal,
+              side: const BorderSide(color: AppColors.teal),
+            ),
           ),
           const SizedBox(height: 10),
           FilledButton.icon(
