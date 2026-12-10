@@ -107,6 +107,15 @@ class StoryCard extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(height: 1.4, color: AppColors.ink),
               ),
+              if (story.tags.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  story.tags.map((t) => '#$t').join('  '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.teal),
+                ),
+              ],
               const SizedBox(height: 10),
               Row(
                 children: [

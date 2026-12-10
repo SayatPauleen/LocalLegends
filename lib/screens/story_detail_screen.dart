@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../models/dashboard_models.dart';
 import '../providers/content_provider.dart';
+import '../providers/tab_navigator.dart';
 import '../theme/app_theme.dart';
 import '../widgets/reward_dialog.dart';
 import '../widgets/story_photos.dart';
@@ -24,6 +25,13 @@ class StoryDetailScreen extends StatelessWidget {
         builder: (_) => StoryDetailScreen(story: story, fromPlacePage: fromPlacePage),
       ),
     );
+  }
+
+  /// Goes back to the tabs and searches Explore for places with this tag.
+  void _searchTag(BuildContext context, String tag) {
+    final nav = context.read<TabNavigator>();
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    nav.openExplore(query: '#$tag');
   }
 
   @override
@@ -77,6 +85,23 @@ class StoryDetailScreen extends StatelessWidget {
             story.excerpt,
             style: TextStyle(fontSize: 16, height: 1.5, color: AppColors.ink),
           ),
+          if (story.tags.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final t in story.tags)
+                  ActionChip(
+                    label: Text('#$t'),
+                    tooltip: 'Find places tagged #$t',
+                    labelStyle: TextStyle(color: AppColors.teal, fontWeight: FontWeight.w600),
+                    side: BorderSide(color: AppColors.border),
+                    onPressed: () => _searchTag(context, t),
+                  ),
+              ],
+            ),
+          ],
           if ((story.whoTheyMet ?? '').isNotEmpty) ...[
             const SizedBox(height: 18),
             _Section(icon: Icons.people_outline, title: 'Who I met', text: story.whoTheyMet!),

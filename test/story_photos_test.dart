@@ -90,7 +90,12 @@ void main() {
 
     expect(photos.saved, ['ph1:story']);
     expect(content.myStories.single.photoIds, ['ph1']);
-    expect(find.text('Story posted. Thanks for sharing!'), findsOneWidget);
+    // The "Story posted" screen (plan D3) with the points for mission d2.
+    expect(find.text('Story posted!'), findsOneWidget);
+    expect(find.text('+30 pts'), findsOneWidget);
+    await tester.tap(find.text('See my story'));
+    await tester.pumpAndSettle();
+    expect(find.text('Best lomi.'), findsOneWidget);
   });
 
   testWidgets('a failed photo keeps the story as a draft', (tester) async {
@@ -125,5 +130,19 @@ void main() {
 
     expect(content.drafts, isEmpty);
     expect(photos.deleted, ['ph1']);
+  });
+
+  testWidgets('tags picked in the editor are posted with the story', (tester) async {
+    await openEditor(tester, FakePhotoService());
+    await tester.tap(find.text('#budget'));
+    await tester.enterText(find.widgetWithText(TextField, 'Add your own tag'), 'Late Night');
+    await tester.tap(find.byTooltip('Add tag'));
+    await tester.pump();
+    expect(find.text('Tags (2 of 5, optional)'), findsOneWidget);
+
+    await tester.tap(find.text('Post'));
+    await tester.pumpAndSettle();
+    expect(content.myStories.single.tags, ['budget', 'latenight']);
+    expect(find.text('#budget  #latenight'), findsOneWidget);
   });
 }

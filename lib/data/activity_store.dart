@@ -410,6 +410,7 @@ Map<String, dynamic> storyToMap(Story s) => {
       'whatMakesItSpecial': s.whatMakesItSpecial ?? '',
       'distanceKm': s.distanceKm,
       if (s.photoIds.isNotEmpty) 'photoIds': s.photoIds,
+      if (s.tags.isNotEmpty) 'tags': s.tags,
     };
 
 Map<String, dynamic> placeToMap(Place p) => {
@@ -459,6 +460,7 @@ Story storyFromMap(String id, Map<String, dynamic> m) {
     postedAgo: timeAgo(createdAt),
     createdAt: createdAt,
     photoIds: [for (final id in (m['photoIds'] as List? ?? const [])) if (id is String) id],
+    tags: [for (final t in (m['tags'] as List? ?? const [])) if (t is String) t],
   );
 }
 
@@ -477,6 +479,7 @@ Story copyStoryWithId(Story s, String id) => Story(
       postedAgo: s.postedAgo,
       createdAt: s.createdAt,
       photoIds: s.photoIds,
+      tags: s.tags,
     );
 
 /// "Just now", "5m ago", "3h ago", "Yesterday", "4d ago", or a date.

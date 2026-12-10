@@ -12,6 +12,7 @@ import 'package:latlong2/latlong.dart';
 import '../services/location_service.dart';
 import '../services/mystery_check.dart';
 import '../services/visit_check.dart';
+import '../utils/tags.dart';
 
 /// Shared state for every tab, so an action on one screen shows up on the
 /// others right away:
@@ -364,6 +365,18 @@ class ContentProvider extends ChangeNotifier {
       .where((s) => s.placeId == place.id || s.placeName == place.name)
       .toList();
 
+  /// Tags used in the stories about [place], most used first (plan D3).
+  /// Explore's search matches places by these.
+  List<String> tagsForPlace(Place place) {
+    final counts = <String, int>{};
+    for (final s in storiesForPlace(place)) {
+      for (final t in s.tags) {
+        counts[t] = (counts[t] ?? 0) + 1;
+      }
+    }
+    return counts.keys.toList()..sort((a, b) => counts[b]!.compareTo(counts[a]!));
+  }
+
   /// Posts a story and returns the points it earned (may be empty).
   Future<List<MissionReward>> publishStory({
     required Place place,
@@ -372,6 +385,7 @@ class ContentProvider extends ChangeNotifier {
     String whatMakesItSpecial = '',
     String? fromDraftId,
     List<String> photoIds = const [],
+    List<String> tags = const [],
   }) async {
     final uid = _uid;
     if (uid == null) throw StateError('Log in first.');
@@ -398,6 +412,7 @@ class ContentProvider extends ChangeNotifier {
       postedAgo: 'Just now',
       createdAt: now,
       photoIds: List.unmodifiable(photoIds),
+      tags: List.unmodifiable(cleanTags(tags)),
     );
     final saved = await _store.publishStory(draft);
     _communityStories = [saved, ..._communityStories];
@@ -422,6 +437,7 @@ class ContentProvider extends ChangeNotifier {
           whatMakesItSpecial: d.whatMakesItSpecial,
           savedAt: d.savedAt,
           photoIds: d.photoIds,
+          tags: d.tags,
           savedAgo: d.savedAt == null ? d.savedAgo : 'Saved ${timeAgo(d.savedAt!, now: now).toLowerCase()}',
         ),
     ];
@@ -435,6 +451,7 @@ class ContentProvider extends ChangeNotifier {
     String whoTheyMet = '',
     String whatMakesItSpecial = '',
     List<String> photoIds = const [],
+    List<String> tags = const [],
   }) async {
     final id = draftId ?? 'dr${_clock().microsecondsSinceEpoch}';
     final draft = StoryDraft(
@@ -447,6 +464,7 @@ class ContentProvider extends ChangeNotifier {
       savedAgo: 'Saved just now',
       savedAt: _clock(),
       photoIds: List.unmodifiable(photoIds),
+      tags: List.unmodifiable(cleanTags(tags)),
     );
     final i = _drafts.indexWhere((d) => d.id == id);
     if (i >= 0) {
@@ -771,6 +789,7 @@ class ContentProvider extends ChangeNotifier {
               'whatMakesItSpecial': d.whatMakesItSpecial,
               'savedAt': d.savedAt?.millisecondsSinceEpoch,
               if (d.photoIds.isNotEmpty) 'photoIds': d.photoIds,
+              if (d.tags.isNotEmpty) 'tags': d.tags,
             },
         ],
         'badges': Map<String, int>.from(_earnedBadges),
@@ -826,6 +845,7 @@ class ContentProvider extends ChangeNotifier {
         savedAgo: 'Saved earlier',
         savedAt: savedMs == null ? null : DateTime.fromMillisecondsSinceEpoch(savedMs),
         photoIds: [for (final id in (d['photoIds'] as List? ?? const [])) if (id is String) id],
+        tags: [for (final t in (d['tags'] as List? ?? const [])) if (t is String) t],
       ));
     }
     _rollPeriods();

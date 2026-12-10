@@ -38,6 +38,7 @@ class SampleDashboardRepository {
           distanceKm: 0.6,
           supportCount: 38,
           postedAgo: '2h ago',
+          tags: ['budget', 'familyowned', 'musttry'],
         ),
         Story(
           id: 's2',
@@ -49,6 +50,7 @@ class SampleDashboardRepository {
           distanceKm: 1.2,
           supportCount: 21,
           postedAgo: '5h ago',
+          tags: ['familyowned', 'cozy'],
         ),
         Story(
           id: 's3',
@@ -60,6 +62,7 @@ class SampleDashboardRepository {
           distanceKm: 2.4,
           supportCount: 54,
           postedAgo: 'Yesterday',
+          tags: ['heritage'],
         ),
         Story(
           id: 's4',

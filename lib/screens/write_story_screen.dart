@@ -13,14 +13,19 @@ import '../services/photo_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/reward_dialog.dart';
 import '../widgets/stored_photo.dart';
+import 'story_posted_screen.dart';
+import '../utils/tags.dart';
 
 /// What the editor returns to the screen that opened it.
 enum _StoryOutcome { posted, savedDraft, photoFailedDraft, discarded }
 
 class _EditorResult {
-  const _EditorResult(this.outcome, [this.rewards = const []]);
+  const _EditorResult(this.outcome, [this.rewards = const [], this.story]);
   final _StoryOutcome outcome;
   final List<MissionReward> rewards;
+
+  /// The posted story (outcome posted).
+  final Story? story;
 }
 
 /// Write a Story: place, story, "Who did you meet?", "What makes it special?",
@@ -40,8 +45,13 @@ class WriteStoryScreen extends StatefulWidget {
     if (result == null || !context.mounted) return;
     switch (result.outcome) {
       case _StoryOutcome.posted:
-        showMessage(context, 'Story posted. Thanks for sharing!');
-        await showRewards(context, result.rewards);
+        final story = result.story;
+        if (story == null) {
+          showMessage(context, 'Story posted. Thanks for sharing!');
+          await showRewards(context, result.rewards);
+        } else {
+          await StoryPostedScreen.open(context, story: story, rewards: result.rewards);
+        }
       case _StoryOutcome.savedDraft:
         showMessage(context, 'Draft saved. Find it in Profile > Drafts.');
       case _StoryOutcome.photoFailedDraft:
@@ -75,6 +85,10 @@ class _WriteStoryScreenState extends State<WriteStoryScreen> {
   final List<Uint8List> _newPhotos = [];
   bool _picking = false;
 
+  /// Tags for the story (plan D3), saved without "#".
+  final List<String> _tags = [];
+  final _newTag = TextEditingController();
+
   int get _photoCount => _savedPhotoIds.length + _newPhotos.length;
 
   /// Deletes photos nothing points to anymore, so they don't use up the
@@ -91,6 +105,7 @@ class _WriteStoryScreenState extends State<WriteStoryScreen> {
     final d = widget.draft;
     _draftId = d?.id;
     _savedPhotoIds.addAll(d?.photoIds ?? const []);
+    _tags.addAll(d?.tags ?? const []);
     _story = TextEditingController(text: d?.text ?? '');
     _met = TextEditingController(text: d?.whoTheyMet ?? '');
     _special = TextEditingController(text: d?.whatMakesItSpecial ?? '');
@@ -108,7 +123,31 @@ class _WriteStoryScreenState extends State<WriteStoryScreen> {
     _story.dispose();
     _met.dispose();
     _special.dispose();
+    _newTag.dispose();
     super.dispose();
+  }
+
+  void _toggleTag(String tag) {
+    setState(() {
+      if (!_tags.remove(tag) && _tags.length < maxStoryTags) _tags.add(tag);
+    });
+  }
+
+  /// Adds the tag typed in "Add your own tag".
+  void _addTypedTag() {
+    final tag = normalizeTag(_newTag.text);
+    if (tag == null) {
+      showMessage(context, 'A tag needs $minTagLength to $maxTagLength letters or numbers.');
+      return;
+    }
+    if (_tags.length >= maxStoryTags && !_tags.contains(tag)) {
+      showMessage(context, 'A story can have up to $maxStoryTags tags.');
+      return;
+    }
+    setState(() {
+      if (!_tags.contains(tag)) _tags.add(tag);
+      _newTag.clear();
+    });
   }
 
   bool get _hasText =>
@@ -188,6 +227,7 @@ class _WriteStoryScreenState extends State<WriteStoryScreen> {
             whoTheyMet: _met.text,
             whatMakesItSpecial: _special.text,
             photoIds: _savedPhotoIds,
+            tags: _tags,
           );
       if (!mounted) return;
       _deleteUnused(_removedPhotoIds);
@@ -259,10 +299,12 @@ class _WriteStoryScreenState extends State<WriteStoryScreen> {
             whatMakesItSpecial: _special.text,
             fromDraftId: _draftId,
             photoIds: _savedPhotoIds,
+            tags: _tags,
           );
       if (!mounted) return;
       _deleteUnused(_removedPhotoIds);
-      Navigator.of(context).pop(_EditorResult(_StoryOutcome.posted, rewards));
+      final posted = context.read<ContentProvider>().myStories.firstOrNull;
+      Navigator.of(context).pop(_EditorResult(_StoryOutcome.posted, rewards, posted));
     } catch (e) {
       debugPrint('Could not post story: $e');
       if (mounted) {
@@ -295,6 +337,7 @@ class _WriteStoryScreenState extends State<WriteStoryScreen> {
           whoTheyMet: _met.text,
           whatMakesItSpecial: _special.text,
           photoIds: _savedPhotoIds,
+          tags: _tags,
         );
     if (!mounted) return;
     _deleteUnused(_removedPhotoIds);
@@ -420,6 +463,52 @@ class _WriteStoryScreenState extends State<WriteStoryScreen> {
                   _removedPhotoIds.add(id);
                 }),
                 onRemoveNew: (bytes) => setState(() => _newPhotos.remove(bytes)),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Tags (${_tags.length} of $maxStoryTags, optional)',
+                style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Help others find this place, e.g. #budget.',
+                style: TextStyle(fontSize: 12, color: AppColors.muted),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  // Suggested tags first, then the ones typed in.
+                  for (final t in {...suggestedTags, ..._tags})
+                    FilterChip(
+                      label: Text('#$t'),
+                      selected: _tags.contains(t),
+                      showCheckmark: false,
+                      selectedColor: AppColors.tealTint,
+                      side: BorderSide(
+                          color: _tags.contains(t) ? AppColors.teal : AppColors.border),
+                      onSelected: _busy ? null : (_) => _toggleTag(t),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _newTag,
+                enabled: !_busy && _tags.length < maxStoryTags,
+                maxLength: maxTagLength + 1,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _addTypedTag(),
+                decoration: InputDecoration(
+                  labelText: 'Add your own tag',
+                  prefixText: '#',
+                  counterText: '',
+                  suffixIcon: IconButton(
+                    tooltip: 'Add tag',
+                    icon: const Icon(Icons.add),
+                    onPressed: _busy ? null : _addTypedTag,
+                  ),
+                ),
               ),
               const SizedBox(height: 20),
               FilledButton(

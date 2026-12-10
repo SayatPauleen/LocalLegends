@@ -47,6 +47,7 @@ class Story {
     this.whatMakesItSpecial,
     this.createdAt,
     this.photoIds = const [],
+    this.tags = const [],
   });
 
   final String id;
@@ -68,6 +69,9 @@ class Story {
 
   /// Ids of the story's photos in photos/{id} (see PhotoService), at most 5.
   final List<String> photoIds;
+
+  /// Tags without "#", e.g. ["budget", "familyowned"] (see utils/tags.dart).
+  final List<String> tags;
 }
 
 /// A Mystery Mission clue (F-07). [placeId] is the place the clue points

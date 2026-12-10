@@ -52,7 +52,10 @@ service cloud.firestore {
                     && request.resource.data.placeName is string
                     && (!('photoIds' in request.resource.data)
                         || (request.resource.data.photoIds is list
-                            && request.resource.data.photoIds.size() <= 5));
+                            && request.resource.data.photoIds.size() <= 5))
+                    && (!('tags' in request.resource.data)
+                        || (request.resource.data.tags is list
+                            && request.resource.data.tags.size() <= 5));
       allow update: if false;
       allow delete: if request.auth != null
                     && resource.data.authorUid == request.auth.uid;

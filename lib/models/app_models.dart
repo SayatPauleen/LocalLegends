@@ -155,6 +155,7 @@ class StoryDraft {
     this.whatMakesItSpecial = '',
     this.savedAt,
     this.photoIds = const [],
+    this.tags = const [],
   });
 
   final String id;
@@ -168,6 +169,9 @@ class StoryDraft {
 
   /// Photos already saved for this draft (ids in photos/{id}).
   final List<String> photoIds;
+
+  /// Tags chosen so far (see utils/tags.dart).
+  final List<String> tags;
 }
 
 /// Points earned from one action, shown in the "Mission completed" dialog.

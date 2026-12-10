@@ -15,6 +15,7 @@ import '../theme/app_theme.dart';
 import '../widgets/place_tile.dart';
 import '../widgets/places_map.dart';
 import '../widgets/offline_banner.dart';
+import '../utils/tags.dart';
 import 'package:flutter/scheduler.dart';
 
 const _fitPadding = EdgeInsets.fromLTRB(40, 190, 40, 280);
@@ -93,15 +94,20 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final loc = context.watch<LocationProvider>();
     final user = loc.userLocation;
     final q = _query.trim().toLowerCase();
+    final content = context.watch<ContentProvider>();
+    // "#budget" or "budget" also finds places whose stories have that tag.
+    final tagQuery = normalizeTag(q);
 
     // Filter, attach live distance, sort nearest first.
     final matches = [
-      for (final p in context.watch<ContentProvider>().places)
+      for (final p in content.places)
         if ((_filter == null || p.category == _filter) &&
             (q.isEmpty ||
                 p.name.toLowerCase().contains(q) ||
                 p.blurb.toLowerCase().contains(q) ||
-                p.category.label.toLowerCase().contains(q)))
+                p.category.label.toLowerCase().contains(q) ||
+                (tagQuery != null &&
+                    content.tagsForPlace(p).any((t) => t.startsWith(tagQuery)))))
           (
             place: p,
             km: user == null
