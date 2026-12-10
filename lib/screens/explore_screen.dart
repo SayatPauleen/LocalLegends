@@ -247,7 +247,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       duration: const Duration(milliseconds: 150),
                       child: FloatingActionButton.small(
                         heroTag: 'my_location',
-                        backgroundColor: Colors.white,
+                        backgroundColor: AppColors.surface,
                         foregroundColor: AppColors.teal,
                         onPressed: () {
                           final u = context.read<LocationProvider>().userLocation;
@@ -310,7 +310,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                   useRadius
                                       ? '${places.length} places within $radiusText'
                                       : '${places.length} places nearby',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w700,
                                     color: AppColors.ink,
@@ -336,7 +336,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                         'or change the radius in Profile > Preferences.'
                                     : 'No places match. Try another word or category.',
                                 textAlign: TextAlign.center,
-                                style: const TextStyle(color: AppColors.muted),
+                                style: TextStyle(color: AppColors.muted),
                               ),
                             )
                           else
@@ -382,7 +382,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size(double.infinity, 44),
                 foregroundColor: AppColors.teal,
-                side: const BorderSide(color: AppColors.teal),
+                side: BorderSide(color: AppColors.teal),
               ),
             ),
           ],
@@ -405,7 +405,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
           fontWeight: FontWeight.w600,
         ),
         showCheckmark: false,
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.surface,
         side: BorderSide(
             color: selected ? AppColors.terracotta : AppColors.border),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
@@ -428,18 +428,18 @@ class _LocationBanner extends StatelessWidget {
       _ => ('Allow location to see real distances.', 'Allow'),
     };
     return Material(
-      color: Colors.white,
+      color: AppColors.surface,
       elevation: 2,
       borderRadius: BorderRadius.circular(12),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
         child: Row(
           children: [
-            const Icon(Icons.location_off, size: 18, color: AppColors.muted),
+            Icon(Icons.location_off, size: 18, color: AppColors.muted),
             const SizedBox(width: 8),
             Expanded(
               child: Text(message,
-                  style: const TextStyle(fontSize: 12, color: AppColors.ink)),
+                  style: TextStyle(fontSize: 12, color: AppColors.ink)),
             ),
             TextButton(onPressed: onAction, child: Text(action)),
           ],

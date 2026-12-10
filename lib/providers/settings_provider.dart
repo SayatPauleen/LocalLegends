@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart' show ThemeMode;
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Preferences and Privacy settings (LA2 F-10), saved on the phone with
@@ -16,6 +17,44 @@ class SettingsProvider extends ChangeNotifier {
   static const defaultPublicProfile = true;
   static const defaultShowSupported = true;
   static const defaultShareLocation = false;
+
+  /// Light, Dark or System (plan C1). Saved for the whole phone, not per
+  /// account, so the login screen uses it too.
+  static const themeModeKey = 'settings_themeMode';
+  ThemeMode _themeMode = ThemeMode.system;
+  ThemeMode get themeMode => _themeMode;
+
+  SettingsProvider() {
+    _themeLoading = _loadThemeMode();
+  }
+
+  late final Future<void> _themeLoading;
+
+  Future<void> _loadThemeMode() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final name = prefs.getString(themeModeKey);
+      final mode = ThemeMode.values.where((m) => m.name == name).firstOrNull;
+      if (mode != null && mode != _themeMode) {
+        _themeMode = mode;
+        notifyListeners();
+      }
+    } catch (e) {
+      debugPrint('Could not load the theme: $e');
+    }
+  }
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    if (mode == _themeMode) return;
+    _themeMode = mode;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(themeModeKey, mode.name);
+    } catch (e) {
+      debugPrint('Could not save the theme: $e');
+    }
+  }
 
   String? _uid;
   bool _loaded = false;
@@ -86,7 +125,10 @@ class SettingsProvider extends ChangeNotifier {
   }
 
   /// Waits for the current user's settings to load (used by tests).
-  Future<void> ready() => _loading ?? Future.value();
+  Future<void> ready() async {
+    await _themeLoading;
+    await (_loading ?? Future<void>.value());
+  }
 
   Future<void> setMissionReminders(bool v) =>
       _setBool('missionReminders', v, () => _missionReminders = v);

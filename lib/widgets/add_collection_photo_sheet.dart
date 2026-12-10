@@ -22,7 +22,7 @@ Future<void> showAddCollectionPhotoSheet(BuildContext context, {String? collecti
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: Colors.white,
+    backgroundColor: AppColors.surface,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
@@ -181,7 +181,7 @@ class _AddCollectionPhotoSheetState extends State<AddCollectionPhotoSheet> {
               ),
             ),
             const SizedBox(height: 16),
-            const Text(
+            Text(
               'Add a then or now photo',
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: AppColors.ink),
             ),
@@ -190,7 +190,7 @@ class _AddCollectionPhotoSheetState extends State<AddCollectionPhotoSheet> {
               w2Open
                   ? 'Show how this place looked in a certain year. Saving completes the weekly mission (+100 pts).'
                   : 'Show how this place looked in a certain year.',
-              style: const TextStyle(color: AppColors.muted, height: 1.4),
+              style: TextStyle(color: AppColors.muted, height: 1.4),
             ),
             const SizedBox(height: 16),
 
@@ -203,7 +203,7 @@ class _AddCollectionPhotoSheetState extends State<AddCollectionPhotoSheet> {
                 child: _picking
                     ? const Center(child: CircularProgressIndicator())
                     : _photo == null
-                        ? const Column(
+                        ? Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Icon(Icons.add_photo_alternate_outlined,

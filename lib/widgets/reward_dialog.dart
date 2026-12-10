@@ -11,14 +11,14 @@ Future<void> showRewards(BuildContext context, List<MissionReward> rewards) asyn
   await showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
-      icon: const Icon(Icons.emoji_events, color: AppColors.terracotta, size: 44),
+      icon: Icon(Icons.emoji_events, color: AppColors.terracotta, size: 44),
       title: Text(rewards.length == 1 ? 'Mission completed!' : 'Missions completed!'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             '+$total pts',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 28,
               fontWeight: FontWeight.w800,
               color: AppColors.terracotta,
@@ -30,10 +30,10 @@ Future<void> showRewards(BuildContext context, List<MissionReward> rewards) asyn
               padding: const EdgeInsets.only(bottom: 6),
               child: Row(
                 children: [
-                  const Icon(Icons.check_circle, size: 18, color: AppColors.teal),
+                  Icon(Icons.check_circle, size: 18, color: AppColors.teal),
                   const SizedBox(width: 8),
-                  Expanded(child: Text(r.title, style: const TextStyle(color: AppColors.ink))),
-                  Text('+${r.points}', style: const TextStyle(color: AppColors.muted)),
+                  Expanded(child: Text(r.title, style: TextStyle(color: AppColors.ink))),
+                  Text('+${r.points}', style: TextStyle(color: AppColors.muted)),
                 ],
               ),
             ),

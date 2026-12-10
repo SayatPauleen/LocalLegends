@@ -106,7 +106,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
             if (content.isLoading) ...[
               const SizedBox(height: 12),
-              const LinearProgressIndicator(minHeight: 3, color: AppColors.terracotta),
+              LinearProgressIndicator(minHeight: 3, color: AppColors.terracotta),
             ],
             if (content.syncError != null) ...[
               const SizedBox(height: 12),
@@ -246,7 +246,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 padding: const EdgeInsets.symmetric(vertical: 24),
                 child: Column(
                   children: [
-                    const Text(
+                    Text(
                       'No stories in this category yet. Be the first to share one.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: AppColors.muted),
@@ -287,7 +287,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           fontWeight: FontWeight.w600,
         ),
         showCheckmark: false,
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.surface,
         side: BorderSide(color: selected ? AppColors.terracotta : AppColors.border),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),
@@ -319,14 +319,14 @@ class _Header extends StatelessWidget {
             children: [
               Text(
                 '$greeting, $userName',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w700,
                   color: AppColors.ink,
                 ),
               ),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 'Find a hidden gem near you today.',
                 style: TextStyle(color: AppColors.muted),
               ),
@@ -368,14 +368,14 @@ class _ErrorBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
       decoration: BoxDecoration(
-        color: const Color(0xFFFDECEA),
+        color: AppColors.errorTint,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         children: [
-          const Icon(Icons.cloud_off_outlined, size: 18, color: Color(0xFFB3261E)),
+          Icon(Icons.cloud_off_outlined, size: 18, color: AppColors.errorText),
           const SizedBox(width: 8),
-          Expanded(child: Text(text, style: const TextStyle(fontSize: 12, color: AppColors.ink))),
+          Expanded(child: Text(text, style: TextStyle(fontSize: 12, color: AppColors.ink))),
           TextButton(onPressed: onRetry, child: const Text('Retry')),
         ],
       ),
@@ -482,7 +482,7 @@ class _StatTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: AppColors.surface,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         onTap: onTap,
@@ -500,7 +500,7 @@ class _StatTile extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 value,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w700,
                   color: AppColors.ink,
@@ -510,7 +510,7 @@ class _StatTile extends StatelessWidget {
               Text(
                 label,
                 maxLines: 2,
-                style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                style: TextStyle(fontSize: 12, color: AppColors.muted),
               ),
             ],
           ),
@@ -684,7 +684,7 @@ class _GemCard extends StatelessWidget {
     return SizedBox(
       width: 156,
       child: Material(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -711,7 +711,7 @@ class _GemCard extends StatelessWidget {
                       child: IconButton(
                         tooltip: supported ? 'Supported' : 'Support',
                         visualDensity: VisualDensity.compact,
-                        style: IconButton.styleFrom(backgroundColor: Colors.white),
+                        style: IconButton.styleFrom(backgroundColor: AppColors.surface),
                         onPressed: onSupport,
                         icon: Icon(
                           supported ? Icons.favorite : Icons.favorite_border,
@@ -728,7 +728,7 @@ class _GemCard extends StatelessWidget {
                     place.name,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                       color: AppColors.ink,
@@ -741,7 +741,7 @@ class _GemCard extends StatelessWidget {
                     '${distanceKm.toStringAsFixed(1)} km · ${place.storyCount} stories',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11, color: AppColors.muted),
+                    style: TextStyle(fontSize: 11, color: AppColors.muted),
                   ),
                 ),
               ],
@@ -773,7 +773,7 @@ class _MapPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: const Color(0xFFE4EFEA),
+      color: AppColors.tealTint,
       borderRadius: BorderRadius.circular(18),
       clipBehavior: Clip.antiAlias,
       child: SizedBox(
@@ -805,12 +805,12 @@ class _MapPreview extends StatelessWidget {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: AppColors.surface,
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
                     label,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                       color: AppColors.ink,
@@ -840,7 +840,7 @@ class _SectionTitle extends StatelessWidget {
         Expanded(
           child: Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w700,
               color: AppColors.ink,

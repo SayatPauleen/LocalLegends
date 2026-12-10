@@ -214,7 +214,7 @@ class _WriteStoryScreenState extends State<WriteStoryScreen> {
         child: ListView(
           shrinkWrap: true,
           children: [
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
               child: Text('Which place is your story about?',
                   style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink)),
@@ -224,7 +224,7 @@ class _WriteStoryScreenState extends State<WriteStoryScreen> {
                 leading: Icon(p.category.icon, color: AppColors.terracotta),
                 title: Text(p.name),
                 subtitle: Text('${p.category.label} · ${km(p).toStringAsFixed(1)} km'),
-                trailing: p.id == _place?.id ? const Icon(Icons.check, color: AppColors.teal) : null,
+                trailing: p.id == _place?.id ? Icon(Icons.check, color: AppColors.teal) : null,
                 onTap: () => Navigator.pop(ctx, p),
               ),
           ],
@@ -348,10 +348,10 @@ class _WriteStoryScreenState extends State<WriteStoryScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
             children: [
-              const Text('Place', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink)),
+              Text('Place', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink)),
               const SizedBox(height: 6),
               Material(
-                color: Colors.white,
+                color: AppColors.surface,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                   side: BorderSide(color: _placeMissing ? Colors.red : AppColors.border),
@@ -524,7 +524,7 @@ class _PhotoRow extends StatelessWidget {
       children: [
         Text(
           'Photos ($count of ${ContentProvider.maxStoryPhotos}, optional)',
-          style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink),
+          style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink),
         ),
         const SizedBox(height: 8),
         SizedBox(
@@ -558,7 +558,7 @@ class _PhotoRow extends StatelessWidget {
                                 child: CircularProgressIndicator(strokeWidth: 2),
                               ),
                             )
-                          : const Column(
+                          : Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 Icon(Icons.add_a_photo_outlined, color: AppColors.terracotta),

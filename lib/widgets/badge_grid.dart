@@ -28,7 +28,7 @@ class BadgeSection extends StatelessWidget {
       children: [
         Text(
           'Badges · $unlocked of ${badges.length}',
-          style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink),
+          style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink),
         ),
         const SizedBox(height: 10),
         GridView.count(
@@ -66,7 +66,7 @@ class _BadgeTile extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.border),
       ),
@@ -75,7 +75,7 @@ class _BadgeTile extends StatelessWidget {
         children: [
           CircleAvatar(
             radius: 22,
-            backgroundColor: on ? AppColors.cream : const Color(0xFFF1EDE7),
+            backgroundColor: on ? AppColors.cream : AppColors.locked,
             child: Icon(
               on ? (badgeIcons[badge.icon] ?? Icons.star_outline) : Icons.lock_outline,
               color: on ? AppColors.terracotta : AppColors.muted,

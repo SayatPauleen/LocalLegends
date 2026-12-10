@@ -30,7 +30,7 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Collections',
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: AppColors.ink),
@@ -45,7 +45,7 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
             ],
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'How our businesses, towns and cities changed over time, told in photos by the community.',
             style: TextStyle(color: AppColors.muted, height: 1.4),
           ),
@@ -80,7 +80,7 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
         fontWeight: FontWeight.w600,
       ),
       showCheckmark: false,
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       side: BorderSide(color: selected ? AppColors.terracotta : AppColors.border),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
     );
@@ -110,7 +110,7 @@ class _CollectionCardState extends State<_CollectionCard> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: AppColors.border),
       ),
@@ -139,7 +139,7 @@ class _CollectionCardState extends State<_CollectionCard> {
               Expanded(
                 child: Text(
                   c.title,
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontWeight: FontWeight.w700, fontSize: 15, color: AppColors.ink),
                 ),
               ),
@@ -150,13 +150,13 @@ class _CollectionCardState extends State<_CollectionCard> {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(c.kind.label,
-                    style: const TextStyle(fontSize: 12, color: AppColors.terracotta)),
+                    style: TextStyle(fontSize: 12, color: AppColors.terracotta)),
               ),
             ],
           ),
           Text(
             '${c.timeline.length} eras · ${c.fromYear}–${c.toYear}',
-            style: const TextStyle(fontSize: 12, color: AppColors.muted),
+            style: TextStyle(fontSize: 12, color: AppColors.muted),
           ),
           // A slider needs at least 2 years (a new collection may have 1).
           if (c.timeline.length > 1)
@@ -172,7 +172,7 @@ class _CollectionCardState extends State<_CollectionCard> {
             ),
           Text(
             '${now.year}: ${now.caption}',
-            style: const TextStyle(height: 1.4, color: AppColors.ink),
+            style: TextStyle(height: 1.4, color: AppColors.ink),
           ),
           Align(
             alignment: Alignment.centerRight,
@@ -206,13 +206,13 @@ class _PhotoBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final emptyBox = Container(
-      color: highlight ? const Color(0xFFE4EFEA) : AppColors.cream,
+      color: highlight ? AppColors.tealTint : AppColors.cream,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(Icons.photo_outlined, color: highlight ? AppColors.teal : AppColors.terracotta),
           const SizedBox(height: 4),
-          Text('$label · $year', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+          Text('$label · $year', style: TextStyle(fontSize: 12, color: AppColors.muted)),
         ],
       ),
     );

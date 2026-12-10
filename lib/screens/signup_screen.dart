@@ -81,7 +81,7 @@ class _SignupScreenState extends State<SignupScreen> {
           ),
         );
       case _NameCheck.available:
-        return const Icon(Icons.check_circle_outline, color: AppColors.teal);
+        return Icon(Icons.check_circle_outline, color: AppColors.teal);
       case _NameCheck.taken:
         return Icon(Icons.cancel_outlined, color: Theme.of(context).colorScheme.error);
       case _NameCheck.idle:

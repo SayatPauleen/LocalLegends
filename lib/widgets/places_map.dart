@@ -72,7 +72,7 @@ class PlacesMap<T> extends StatelessWidget {
                 alignment: Alignment.topCenter,
                 child: GestureDetector(
                   onTap: onPlaceTap == null ? null : () => onPlaceTap!(p),
-                  child: const Icon(
+                  child: Icon(
                     Icons.location_on,
                     size: 44,
                     color: AppColors.terracotta,

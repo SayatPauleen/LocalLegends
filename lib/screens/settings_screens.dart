@@ -36,7 +36,7 @@ class PreferencesScreen extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text('Discovery radius: ${s.radiusKm.round()} km',
-              style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.ink)),
+              style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.ink)),
           Slider(
             value: s.radiusKm,
             min: SettingsProvider.minRadiusKm,
@@ -47,6 +47,26 @@ class PreferencesScreen extends StatelessWidget {
             // Moves while dragging; saved once, when released.
             onChanged: ready ? s.previewRadiusKm : null,
             onChangeEnd: ready ? s.setRadiusKm : null,
+          ),
+          const SizedBox(height: 20),
+          Text('Appearance',
+              style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.ink)),
+          const SizedBox(height: 8),
+          // Saved for the whole phone, so it works before logging in too.
+          SegmentedButton<ThemeMode>(
+            segments: const [
+              ButtonSegment(
+                  value: ThemeMode.light, label: Text('Light'), icon: Icon(Icons.light_mode_outlined)),
+              ButtonSegment(
+                  value: ThemeMode.dark, label: Text('Dark'), icon: Icon(Icons.dark_mode_outlined)),
+              ButtonSegment(
+                  value: ThemeMode.system,
+                  label: Text('System'),
+                  icon: Icon(Icons.phone_android_outlined)),
+            ],
+            selected: {s.themeMode},
+            showSelectedIcon: false,
+            onSelectionChanged: (v) => s.setThemeMode(v.first),
           ),
         ],
       ),
@@ -112,9 +132,9 @@ class TermsScreen extends StatelessWidget {
         children: [
           for (final (title, body) in _sections) ...[
             Text(title,
-                style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink)),
+                style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink)),
             const SizedBox(height: 4),
-            Text(body, style: const TextStyle(color: AppColors.muted, height: 1.4)),
+            Text(body, style: TextStyle(color: AppColors.muted, height: 1.4)),
             const SizedBox(height: 16),
           ],
         ],

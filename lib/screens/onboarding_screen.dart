@@ -74,7 +74,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       appBar: AppBar(
         automaticallyImplyLeading: false,
         backgroundColor: Colors.transparent,
-        title: const Text(
+        title: Text(
           'LocalLegends',
           style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17, color: AppColors.ink),
         ),
@@ -147,7 +147,7 @@ class _PageBody extends StatelessWidget {
             height: 280,
             width: double.infinity,
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: AppColors.surface,
               borderRadius: BorderRadius.circular(20),
               border: Border.all(color: AppColors.border),
             ),
@@ -156,12 +156,12 @@ class _PageBody extends StatelessWidget {
           const SizedBox(height: 20),
           Text(
             '0$number  /  DISCOVER YOUR NEIGHBORHOOD',
-            style: const TextStyle(fontSize: 11, letterSpacing: 0.8, color: AppColors.muted),
+            style: TextStyle(fontSize: 11, letterSpacing: 0.8, color: AppColors.muted),
           ),
           const SizedBox(height: 10),
           Text(
             page.title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 28,
               height: 1.25,
               fontWeight: FontWeight.w700,
@@ -171,7 +171,7 @@ class _PageBody extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             page.body,
-            style: const TextStyle(fontSize: 15, height: 1.5, color: AppColors.muted),
+            style: TextStyle(fontSize: 15, height: 1.5, color: AppColors.muted),
           ),
         ],
       ),

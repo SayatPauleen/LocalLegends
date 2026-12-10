@@ -52,7 +52,7 @@ class _MissionsScreenState extends State<MissionsScreen> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
         children: [
-          const Text(
+          Text(
             'Missions',
             style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: AppColors.ink),
           ),
@@ -97,7 +97,7 @@ class _MissionsScreenState extends State<MissionsScreen> {
             style: SegmentedButton.styleFrom(
               selectedBackgroundColor: AppColors.terracotta,
               selectedForegroundColor: Colors.white,
-              side: const BorderSide(color: AppColors.border),
+              side: BorderSide(color: AppColors.border),
             ),
           ),
           const SizedBox(height: 16),
@@ -112,7 +112,7 @@ class _MissionsScreenState extends State<MissionsScreen> {
           const SizedBox(height: 16),
           Text(
             _period == MissionPeriod.daily ? 'Today · resets at midnight' : 'This week · resets Monday',
-            style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink),
+            style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink),
           ),
           const SizedBox(height: 10),
           for (final m in missions)
@@ -151,7 +151,7 @@ class _MysteryCard extends StatelessWidget {
     final Widget action;
     if (doneToday) {
       subtitle = 'Solved today. A new mystery unlocks tomorrow.';
-      action = const Icon(Icons.check_circle, color: AppColors.teal);
+      action = Icon(Icons.check_circle, color: AppColors.teal);
     } else if (accepted) {
       subtitle = clue ?? 'Find the hidden spot.';
       action = TextButton(onPressed: onFound, child: const Text('I found it'));
@@ -163,7 +163,7 @@ class _MysteryCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.terracotta),
       ),
@@ -179,7 +179,7 @@ class _MysteryCard extends StatelessWidget {
             ),
             child: Text(
               accepted || doneToday ? '!' : '?',
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.terracotta),
             ),
           ),
@@ -188,9 +188,9 @@ class _MysteryCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Mystery Mission',
+                Text('Mystery Mission',
                     style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink)),
-                Text(subtitle, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                Text(subtitle, style: TextStyle(fontSize: 12, color: AppColors.muted)),
               ],
             ),
           ),
@@ -213,7 +213,7 @@ class _MissionTile extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.border),
       ),
@@ -229,11 +229,11 @@ class _MissionTile extends StatelessWidget {
                   children: [
                     Text(
                       mission.title,
-                      style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink),
+                      style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink),
                     ),
                     const SizedBox(height: 2),
                     Text(mission.detail,
-                        style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                        style: TextStyle(fontSize: 12, color: AppColors.muted)),
                   ],
                 ),
               ),
@@ -246,7 +246,7 @@ class _MissionTile extends StatelessWidget {
                 ),
                 child: Text(
                   '+${mission.points} pts',
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.terracotta),
                 ),
               ),
@@ -267,7 +267,7 @@ class _MissionTile extends StatelessWidget {
               Expanded(
                 child: Text(
                   '${mission.done} of ${mission.goal}',
-                  style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                  style: TextStyle(fontSize: 12, color: AppColors.muted),
                 ),
               ),
               TextButton(

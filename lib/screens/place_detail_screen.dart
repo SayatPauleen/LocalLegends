@@ -90,16 +90,16 @@ class PlaceDetailScreen extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             place.name,
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: AppColors.ink),
+            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: AppColors.ink),
           ),
           const SizedBox(height: 4),
           Text(
             '${place.category.label} · '
             '${liveDistanceKm(place, context.watch<LocationProvider>().userLocation).toStringAsFixed(1)} km away',
-            style: const TextStyle(color: AppColors.muted),
+            style: TextStyle(color: AppColors.muted),
           ),
           const SizedBox(height: 12),
-          Text(place.blurb, style: const TextStyle(height: 1.4, color: AppColors.ink)),
+          Text(place.blurb, style: TextStyle(height: 1.4, color: AppColors.ink)),
           const SizedBox(height: 16),
           Row(
             children: [
@@ -121,7 +121,7 @@ class PlaceDetailScreen extends StatelessWidget {
                         style: OutlinedButton.styleFrom(
                           minimumSize: const Size(0, 46),
                           foregroundColor: AppColors.teal,
-                          side: const BorderSide(color: AppColors.teal),
+                          side: BorderSide(color: AppColors.teal),
                         ),
                       ),
               ),
@@ -134,7 +134,7 @@ class PlaceDetailScreen extends StatelessWidget {
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(0, 46),
                     foregroundColor: AppColors.terracotta,
-                    side: const BorderSide(color: AppColors.terracotta),
+                    side: BorderSide(color: AppColors.terracotta),
                   ),
                 ),
               ),
@@ -148,7 +148,7 @@ class PlaceDetailScreen extends StatelessWidget {
             style: OutlinedButton.styleFrom(
               minimumSize: const Size(double.infinity, 46),
               foregroundColor: AppColors.teal,
-              side: const BorderSide(color: AppColors.teal),
+              side: BorderSide(color: AppColors.teal),
             ),
           ),
           const SizedBox(height: 10),
@@ -164,11 +164,11 @@ class PlaceDetailScreen extends StatelessWidget {
           const SizedBox(height: 24),
           Text(
             stories.isEmpty ? 'Stories' : 'Stories (${stories.length})',
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.ink),
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.ink),
           ),
           const SizedBox(height: 10),
           if (stories.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(vertical: 24),
               child: Text(
                 'No stories yet. Be the first to tell what makes this place special.',

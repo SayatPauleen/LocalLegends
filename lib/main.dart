@@ -56,11 +56,42 @@ class LocalLegendsApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final themeMode = context.select<SettingsProvider, ThemeMode>((s) => s.themeMode);
     return MaterialApp(
       title: 'LocalLegends',
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
+      darkTheme: buildAppTheme(Brightness.dark),
+      themeMode: themeMode,
+      builder: (context, child) => ThemeSync(child: child!),
       home: const AuthGate(),
     );
+  }
+}
+
+/// Keeps [AppColors] in step with the theme in use (Light, Dark, or the
+/// phone's setting). Screens read AppColors directly, so when the theme
+/// changes every screen is redrawn once.
+class ThemeSync extends StatelessWidget {
+  const ThemeSync({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    if (AppColors.isDark != dark) {
+      AppColors.isDark = dark;
+      final root = context as Element;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!root.mounted) return;
+        void redraw(Element e) {
+          e.markNeedsBuild();
+          e.visitChildren(redraw);
+        }
+        root.visitChildren(redraw);
+      });
+    }
+    return child;
   }
 }

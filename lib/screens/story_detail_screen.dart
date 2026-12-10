@@ -57,11 +57,11 @@ class StoryDetailScreen extends StatelessWidget {
                   children: [
                     Text(
                       isMine ? '${story.authorName} (you)' : story.authorName,
-                      style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink),
+                      style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink),
                     ),
                     Text(
                       'at ${story.placeName} · ${story.postedAgo}',
-                      style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                      style: TextStyle(fontSize: 12, color: AppColors.muted),
                     ),
                   ],
                 ),
@@ -75,7 +75,7 @@ class StoryDetailScreen extends StatelessWidget {
           const SizedBox(height: 18),
           Text(
             story.excerpt,
-            style: const TextStyle(fontSize: 16, height: 1.5, color: AppColors.ink),
+            style: TextStyle(fontSize: 16, height: 1.5, color: AppColors.ink),
           ),
           if ((story.whoTheyMet ?? '').isNotEmpty) ...[
             const SizedBox(height: 18),
@@ -96,7 +96,7 @@ class StoryDetailScreen extends StatelessWidget {
               const SizedBox(width: 6),
               Text(
                 '${story.category.label} · ${story.distanceKm.toStringAsFixed(1)} km away',
-                style: const TextStyle(color: AppColors.muted),
+                style: TextStyle(color: AppColors.muted),
               ),
             ],
           ),
@@ -115,7 +115,7 @@ class StoryDetailScreen extends StatelessWidget {
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(0, 46),
                       foregroundColor: AppColors.teal,
-                      side: const BorderSide(color: AppColors.teal),
+                      side: BorderSide(color: AppColors.teal),
                     ),
                   ),
                 ),
@@ -170,9 +170,9 @@ class _Section extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(title,
-                    style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink)),
+                    style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink)),
                 const SizedBox(height: 4),
-                Text(text, style: const TextStyle(height: 1.4, color: AppColors.ink)),
+                Text(text, style: TextStyle(height: 1.4, color: AppColors.ink)),
               ],
             ),
           ),

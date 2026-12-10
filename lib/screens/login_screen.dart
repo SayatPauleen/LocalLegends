@@ -64,7 +64,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text(
+                    Text(
                       'LocalLegends',
                       style: TextStyle(
                         fontSize: 32,
@@ -73,7 +73,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
+                    Text(
                       'Log in with your username or email to find the hidden gems in your neighborhood.',
                       style: TextStyle(color: AppColors.muted, fontSize: 15),
                     ),

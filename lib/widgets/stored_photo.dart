@@ -51,7 +51,7 @@ class _StoredPhotoState extends State<StoredPhoto> {
       Container(
         color: AppColors.cream,
         alignment: Alignment.center,
-        child: const Icon(Icons.photo_outlined, color: AppColors.muted),
+        child: Icon(Icons.photo_outlined, color: AppColors.muted),
       );
 
   @override

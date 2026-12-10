@@ -50,7 +50,7 @@ class SplashScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 28),
-                  const Text(
+                  Text(
                     'LocalLegends',
                     style: TextStyle(
                       fontSize: 30,
@@ -59,13 +59,13 @@ class SplashScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  const Text(
+                  Text(
                     'Little places.\nExtraordinary stories.',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 18, height: 1.45, color: AppColors.ink),
                   ),
                   const SizedBox(height: 16),
-                  const Text(
+                  Text(
                     'Discover the heart of your neighborhood.',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: AppColors.muted),
@@ -89,7 +89,7 @@ class SplashScreen extends StatelessWidget {
                               ),
                             ],
                           )
-                        : const SizedBox(
+                        : SizedBox(
                             key: ValueKey('loading'),
                             height: 24,
                             width: 24,

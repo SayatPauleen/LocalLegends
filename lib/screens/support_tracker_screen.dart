@@ -70,7 +70,7 @@ class SupportTrackerScreen extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           if (months.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(vertical: 24),
               child: Text(
                 'You haven\'t supported any place yet. Tap Support on a place you love '
@@ -80,7 +80,7 @@ class SupportTrackerScreen extends StatelessWidget {
               ),
             )
           else ...[
-            const Text(
+            Text(
               'BY MONTH',
               style: TextStyle(fontSize: 12, letterSpacing: 0.8, color: AppColors.muted),
             ),
@@ -112,11 +112,11 @@ class _MonthSection extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(label,
-                    style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink)),
+                    style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink)),
               ),
               Text(
                 count == 1 ? '1 place' : '$count places',
-                style: const TextStyle(color: AppColors.muted),
+                style: TextStyle(color: AppColors.muted),
               ),
             ],
           ),
@@ -136,9 +136,9 @@ class _MonthSection extends StatelessWidget {
               contentPadding: EdgeInsets.zero,
               dense: true,
               leading: Icon(p.category.icon, color: AppColors.terracotta),
-              title: Text(p.name, style: const TextStyle(color: AppColors.ink)),
+              title: Text(p.name, style: TextStyle(color: AppColors.ink)),
               subtitle: Text(p.category.label),
-              trailing: const Icon(Icons.chevron_right, color: AppColors.muted),
+              trailing: Icon(Icons.chevron_right, color: AppColors.muted),
               onTap: () => PlaceDetailScreen.open(context, p),
             ),
         ],

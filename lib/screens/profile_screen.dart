@@ -40,7 +40,7 @@ class ProfileScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
           children: [
-            const Text(
+            Text(
               'Profile',
               style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: AppColors.ink),
             ),
@@ -63,12 +63,12 @@ class ProfileScreen extends StatelessWidget {
                     children: [
                       Text(
                         displayName,
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.ink),
                       ),
                       Text(
                         '$handle · Level ${content.level}',
-                        style: const TextStyle(color: AppColors.muted),
+                        style: TextStyle(color: AppColors.muted),
                       ),
                     ],
                   ),
@@ -98,7 +98,7 @@ class ProfileScreen extends StatelessWidget {
             BadgeSection(badges: content.badges),
             const SizedBox(height: 4),
             const SizedBox(height: 12),
-            const TabBar(
+            TabBar(
               labelColor: AppColors.terracotta,
               unselectedLabelColor: AppColors.muted,
               indicatorColor: AppColors.terracotta,
@@ -156,7 +156,7 @@ class ProfileScreen extends StatelessWidget {
               );
             }),
             const SizedBox(height: 20),
-            const Text(
+            Text(
               'SETTINGS',
               style: TextStyle(fontSize: 12, letterSpacing: 0.8, color: AppColors.muted),
             ),
@@ -183,8 +183,8 @@ class ProfileScreen extends StatelessWidget {
             ),
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.logout, color: AppColors.terracotta),
-              title: const Text(
+              leading: Icon(Icons.logout, color: AppColors.terracotta),
+              title: Text(
                 'Log out',
                 style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.terracotta),
               ),
@@ -209,7 +209,7 @@ class _Stat extends StatelessWidget {
   Widget build(BuildContext context) {
     return Expanded(
       child: Material(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
           onTap: onTap,
@@ -224,9 +224,9 @@ class _Stat extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(value,
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 20, fontWeight: FontWeight.w700, color: AppColors.ink)),
-                Text(label, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                Text(label, style: TextStyle(fontSize: 12, color: AppColors.muted)),
               ],
             ),
           ),
@@ -273,7 +273,7 @@ class _DraftsList extends StatelessWidget {
             margin: const EdgeInsets.only(bottom: 10),
             padding: const EdgeInsets.fromLTRB(14, 14, 6, 4),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: AppColors.surface,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: AppColors.border),
             ),
@@ -284,7 +284,7 @@ class _DraftsList extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(d.placeName,
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontWeight: FontWeight.w700, color: AppColors.ink)),
                     ),
                     Container(
@@ -294,7 +294,7 @@ class _DraftsList extends StatelessWidget {
                         color: AppColors.cream,
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Text('Draft',
+                      child: Text('Draft',
                           style: TextStyle(fontSize: 11, color: AppColors.terracotta)),
                     ),
                   ],
@@ -303,11 +303,11 @@ class _DraftsList extends StatelessWidget {
                 Text(d.text,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: AppColors.ink, height: 1.4)),
+                    style: TextStyle(color: AppColors.ink, height: 1.4)),
                 Row(
                   children: [
                     Text(d.savedAgo,
-                        style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                        style: TextStyle(fontSize: 12, color: AppColors.muted)),
                     const Spacer(),
                     TextButton(
                       onPressed: () => WriteStoryScreen.open(context, draft: d),
@@ -315,7 +315,7 @@ class _DraftsList extends StatelessWidget {
                     ),
                     TextButton(
                       onPressed: () => _confirmDiscard(context, d),
-                      child: const Text('Discard', style: TextStyle(color: AppColors.muted)),
+                      child: Text('Discard', style: TextStyle(color: AppColors.muted)),
                     ),
                   ],
                 ),
@@ -341,11 +341,11 @@ class _SettingsTile extends StatelessWidget {
         ListTile(
           contentPadding: EdgeInsets.zero,
           leading: Icon(icon, color: AppColors.ink),
-          title: Text(label, style: const TextStyle(color: AppColors.ink)),
-          trailing: const Icon(Icons.chevron_right, color: AppColors.muted),
+          title: Text(label, style: TextStyle(color: AppColors.ink)),
+          trailing: Icon(Icons.chevron_right, color: AppColors.muted),
           onTap: onTap,
         ),
-        const Divider(height: 1, color: AppColors.border),
+        Divider(height: 1, color: AppColors.border),
       ],
     );
   }
@@ -360,7 +360,7 @@ class _Empty extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 24),
-      child: Text(text, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted)),
+      child: Text(text, textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
     );
   }
 }

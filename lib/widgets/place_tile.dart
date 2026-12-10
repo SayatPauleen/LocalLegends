@@ -22,7 +22,7 @@ class PlaceTile extends StatelessWidget {
     final supported = content.isSupported(place.id);
 
     return Material(
-      color: Colors.white,
+      color: AppColors.surface,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
@@ -51,19 +51,19 @@ class PlaceTile extends StatelessWidget {
                   children: [
                     Text(
                       place.name,
-                      style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink),
+                      style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       '${place.category.label} · ${(distanceKm ?? place.distanceKm).toStringAsFixed(1)} km · ${place.storyCount} stories',
-                      style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                      style: TextStyle(fontSize: 12, color: AppColors.muted),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       place.blurb,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12, color: AppColors.ink),
+                      style: TextStyle(fontSize: 12, color: AppColors.ink),
                     ),
                   ],
                 ),
@@ -112,7 +112,7 @@ class _SupportButton extends StatelessWidget {
               icon: icon,
               label: const Text('Supported'),
               style: style.copyWith(
-                backgroundColor: const WidgetStatePropertyAll(AppColors.teal),
+                backgroundColor: WidgetStatePropertyAll(AppColors.teal),
               ),
             )
           : OutlinedButton.icon(
@@ -120,8 +120,8 @@ class _SupportButton extends StatelessWidget {
               icon: icon,
               label: const Text('Support'),
               style: style.copyWith(
-                foregroundColor: const WidgetStatePropertyAll(AppColors.teal),
-                side: const WidgetStatePropertyAll(BorderSide(color: AppColors.teal)),
+                foregroundColor: WidgetStatePropertyAll(AppColors.teal),
+                side: WidgetStatePropertyAll(BorderSide(color: AppColors.teal)),
               ),
             ),
     );

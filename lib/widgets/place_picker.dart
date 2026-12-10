@@ -25,7 +25,7 @@ Future<Place?> pickPlace(BuildContext context, {required String title}) {
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
             child: Text(
               title,
-              style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink),
+              style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink),
             ),
           ),
           for (final p in places)
@@ -76,7 +76,7 @@ Future<void> askToTurnOnLocation(BuildContext context, LocationProvider location
   return showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
-      icon: const Icon(Icons.location_off_outlined, color: AppColors.terracotta, size: 40),
+      icon: Icon(Icons.location_off_outlined, color: AppColors.terracotta, size: 40),
       title: const Text('Location is off'),
       content: Text(mysteryCheckMessage(MysteryCheck.noLocation)),
       actions: [

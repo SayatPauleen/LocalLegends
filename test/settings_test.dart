@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:local_legends/main.dart' show ThemeSync;
 import 'package:local_legends/providers/settings_provider.dart';
 import 'package:local_legends/screens/settings_screens.dart';
+import 'package:local_legends/theme/app_theme.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -102,4 +104,53 @@ void main() {
     await tester.pumpWidget(app());
     expect(tester.widget<SwitchListTile>(publicProfile).value, isFalse);
   });
+
+  test('theme: System by default, saved for the whole phone', () async {
+    final s = await loggedIn('u1');
+    expect(s.themeMode, ThemeMode.system);
+    await s.setThemeMode(ThemeMode.dark);
+
+    // Another account on the same phone, or logged out: still dark.
+    final other = await loggedIn('u2');
+    expect(other.themeMode, ThemeMode.dark);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString(SettingsProvider.themeModeKey), 'dark');
+  });
+
+  testWidgets('switching to Dark redraws screens with the dark colors', (tester) async {
+    addTearDown(() => AppColors.isDark = false);
+    final s = SettingsProvider();
+    await tester.runAsync(() => loggedIn('u1', s));
+
+    await tester.pumpWidget(ChangeNotifierProvider.value(
+      value: s,
+      child: Builder(
+        builder: (context) => MaterialApp(
+          theme: buildAppTheme(),
+          darkTheme: buildAppTheme(Brightness.dark),
+          themeMode: context.watch<SettingsProvider>().themeMode == ThemeMode.dark
+              ? ThemeMode.dark
+              : ThemeMode.light,
+          builder: (context, child) => ThemeSync(child: child!),
+          home: const _Probe(),
+        ),
+      ),
+    ));
+    Color probe() => tester.widget<ColoredBox>(find.byKey(const Key('probe'))).color;
+    expect(probe(), AppPalette.light.surface);
+
+    await tester.runAsync(() => s.setThemeMode(ThemeMode.dark));
+    await tester.pumpAndSettle();
+    expect(AppColors.isDark, isTrue);
+    expect(probe(), AppPalette.dark.surface);
+  });
+}
+
+/// A const widget that reads AppColors, like most of the app's widgets.
+class _Probe extends StatelessWidget {
+  const _Probe();
+
+  @override
+  Widget build(BuildContext context) =>
+      ColoredBox(key: const Key('probe'), color: AppColors.surface);
 }
