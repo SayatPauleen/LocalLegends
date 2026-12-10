@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/dashboard_models.dart';
 import '../models/app_models.dart';
@@ -32,6 +34,10 @@ abstract class ActivityStore {
 
    /// Live list of places. Empty until the `places` collection has documents.
   Stream<List<Place>> watchPlaces();
+
+  /// True while the app can reach Firestore, false while it shows saved
+  /// (cached) data because the phone is offline (plan C4).
+  Stream<bool> watchOnline();
 
   /// One-time upload of the sample places.
   Future<void> seedPlaces(List<Place> places);
@@ -163,6 +169,15 @@ class FirestoreActivityStore implements ActivityStore {
       .snapshots()
       .map((snap) => [for (final d in snap.docs) placeFromMap(d.id, d.data())]);
 
+  /// Firestore says whether a snapshot came from the server or only from
+  /// the cache on the phone; from the cache means it can't reach the server.
+  @override
+  Stream<bool> watchOnline() => _db
+      .collection('places')
+      .limit(1)
+      .snapshots(includeMetadataChanges: true)
+      .map((snap) => !snap.metadata.isFromCache);
+
   @override
   Future<void> seedPlaces(List<Place> places) async {
     final batch = _db.batch();
@@ -290,6 +305,12 @@ class MemoryActivityStore implements ActivityStore {
 
   @override
   Stream<List<Place>> watchPlaces() => const Stream.empty();
+
+  /// Tests add false or true here to go offline or back online.
+  final online = StreamController<bool>.broadcast();
+
+  @override
+  Stream<bool> watchOnline() => online.stream;
 
   @override
   Future<void> seedPlaces(List<Place> places) async {}

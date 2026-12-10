@@ -35,6 +35,7 @@ class ContentProvider extends ChangeNotifier {
     SampleContentRepository repo = const SampleContentRepository(),
     DashboardData? seed,
     DateTime Function()? clock,
+    this.offlineDelay = const Duration(seconds: 4),
   })  : _store = store,
         _repo = repo,
         _seed = seed ?? SampleDashboardRepository().load(),
@@ -119,6 +120,7 @@ class ContentProvider extends ChangeNotifier {
     _resetUserState();
     _placesSub?.cancel();
     _placesSub = null;
+    _stopWatchingOnline();
     if (uid == null) {
       _places = const [];
       _collections = const [];
@@ -133,6 +135,7 @@ class ContentProvider extends ChangeNotifier {
         },
         onError: (e) => debugPrint('Places sync failed: $e'),
       );
+      _watchOnline();
     }
   }
 
@@ -204,6 +207,47 @@ class ContentProvider extends ChangeNotifier {
 
   List<Place> _places = const [];
   StreamSubscription<List<Place>>? _placesSub;
+
+  // Offline notice (plan C4).
+  StreamSubscription<bool>? _onlineSub;
+  Timer? _offlineTimer;
+  bool _offline = false;
+
+  /// How long Firestore must be unreachable before [isOffline] turns on,
+  /// so the notice doesn't flash while the app is starting.
+  final Duration offlineDelay;
+
+  /// True while the phone can't reach Firestore: screens then show the
+  /// saved data with an "Offline" notice.
+  bool get isOffline => _offline;
+
+  void _watchOnline() {
+    _onlineSub = _store.watchOnline().listen(
+      (online) {
+        _offlineTimer?.cancel();
+        if (online) {
+          _setOffline(false);
+        } else {
+          _offlineTimer = Timer(offlineDelay, () => _setOffline(true));
+        }
+      },
+      onError: (e) => debugPrint('Online check failed: $e'),
+    );
+  }
+
+  void _stopWatchingOnline() {
+    _onlineSub?.cancel();
+    _onlineSub = null;
+    _offlineTimer?.cancel();
+    _offlineTimer = null;
+    _offline = false;
+  }
+
+  void _setOffline(bool value) {
+    if (_offline == value) return;
+    _offline = value;
+    notifyListeners();
+  }
   List<TransformationCollection> _collections = const [];
 
   /// Finds a collection, or null ("Collection not found.").
@@ -857,6 +901,7 @@ class ContentProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    _stopWatchingOnline();
     _placesSub?.cancel();
     super.dispose();
   }

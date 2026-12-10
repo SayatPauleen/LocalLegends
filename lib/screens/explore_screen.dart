@@ -14,6 +14,7 @@ import '../services/location_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/place_tile.dart';
 import '../widgets/places_map.dart';
+import '../widgets/offline_banner.dart';
 import 'package:flutter/scheduler.dart';
 
 const _fitPadding = EdgeInsets.fromLTRB(40, 190, 40, 280);
@@ -213,6 +214,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           ],
                         ),
                       ),
+                      const OfflineBanner(padding: EdgeInsets.only(top: 8)),
                       if (showBanner) ...[
                         const SizedBox(height: 8),
                         _LocationBanner(

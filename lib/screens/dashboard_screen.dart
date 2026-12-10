@@ -14,6 +14,7 @@ import '../widgets/place_picker.dart';
 import '../widgets/places_map.dart';
 import '../widgets/reward_dialog.dart';
 import '../widgets/story_card.dart';
+import '../widgets/offline_banner.dart';
 import 'place_detail_screen.dart';
 import 'story_detail_screen.dart';
 import 'write_story_screen.dart';
@@ -108,6 +109,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               const SizedBox(height: 12),
               LinearProgressIndicator(minHeight: 3, color: AppColors.terracotta),
             ],
+            const OfflineBanner(padding: EdgeInsets.only(top: 12)),
             if (content.syncError != null) ...[
               const SizedBox(height: 12),
               _ErrorBanner(text: content.syncError!, onRetry: content.refresh),
@@ -247,7 +249,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 child: Column(
                   children: [
                     Text(
-                      'No stories in this category yet. Be the first to share one.',
+                      _filter == null
+                          ? 'No stories yet. Be the first to share one about a place you love.'
+                          : 'No stories in this category yet. Be the first to share one.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: AppColors.muted),
                     ),

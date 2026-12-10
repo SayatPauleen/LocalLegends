@@ -6,6 +6,7 @@ import '../providers/content_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/add_collection_photo_sheet.dart';
 import '../widgets/stored_photo.dart';
+import '../widgets/offline_banner.dart';
 import 'collection_detail_screen.dart';
 
 /// Collections tab: Neighborhood Transformation timelines showing how a
@@ -58,7 +59,27 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
               for (final k in CollectionKind.values) _chip(k, k.label),
             ],
           ),
+          const OfflineBanner(padding: EdgeInsets.only(top: 12)),
           const SizedBox(height: 16),
+          if (items.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Column(
+                children: [
+                  Text(
+                    _filter == null
+                        ? 'No collections yet. Add the first then-and-now photo of a place you know.'
+                        : 'No ${_filter!.label.toLowerCase()} collections yet. Start one with a photo.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: AppColors.muted, height: 1.4),
+                  ),
+                  TextButton(
+                    onPressed: () => showAddCollectionPhotoSheet(context),
+                    child: const Text('Add a photo'),
+                  ),
+                ],
+              ),
+            ),
           for (final c in items)
             Padding(
               padding: const EdgeInsets.only(bottom: 14),
