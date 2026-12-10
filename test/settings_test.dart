@@ -105,6 +105,26 @@ void main() {
     expect(tester.widget<SwitchListTile>(publicProfile).value, isFalse);
   });
 
+  test('Terms and Privacy policy have real text, no placeholders', () {
+    for (final (title, body) in [...TermsScreen.sections, ...PrivacyPolicyScreen.sections]) {
+      expect(title.trim(), isNotEmpty);
+      expect(body, isNot(contains('[')), reason: title);
+      expect(body.length, greaterThan(40), reason: title);
+    }
+  });
+
+  testWidgets('Privacy page opens the privacy policy', (tester) async {
+    final s = SettingsProvider();
+    await tester.runAsync(() => loggedIn('u1', s));
+    await tester.pumpWidget(ChangeNotifierProvider.value(
+      value: s,
+      child: const MaterialApp(home: PrivacyScreen()),
+    ));
+    await tester.tap(find.text('Privacy policy'));
+    await tester.pumpAndSettle();
+    expect(find.text('Your location'), findsOneWidget);
+  });
+
   test('theme: System by default, saved for the whole phone', () async {
     final s = await loggedIn('u1');
     expect(s.themeMode, ThemeMode.system);

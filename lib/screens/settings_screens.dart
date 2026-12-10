@@ -106,35 +106,167 @@ class PrivacyScreen extends StatelessWidget {
             value: s.shareLocation,
             onChanged: ready ? s.setShareLocation : null,
           ),
+          const SizedBox(height: 8),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.policy_outlined, color: AppColors.ink),
+            title: const Text('Privacy policy'),
+            subtitle: const Text('What we save and who can see it'),
+            trailing: Icon(Icons.chevron_right, color: AppColors.muted),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const PrivacyPolicyScreen()),
+            ),
+          ),
         ],
       ),
     );
   }
 }
 
+/// When the Terms and the Privacy policy last changed. Update it with them.
+const legalUpdated = 'December 10, 2026';
+
+/// Terms and Conditions (Profile > Settings).
 class TermsScreen extends StatelessWidget {
   const TermsScreen({super.key});
 
-  static const _sections = [
-    ('1. Using LocalLegends', '[Write who can use the app and the basic rules here.]'),
-    ('2. Your stories and photos', '[Write who owns posted content and how it can be used.]'),
-    ('3. Community guidelines', '[Write what is not allowed: false reviews, harassment, spam.]'),
-    ('4. Points, missions and badges', '[Write that points have no cash value, etc.]'),
-    ('5. Changes to these terms', '[Write how users will be told about changes.]'),
+  static const sections = [
+    (
+      'About LocalLegends',
+      'LocalLegends is a student project made for a university course (CS 413). It helps '
+          'you find and support small local businesses, street food, and cultural places '
+          'through stories, missions, and neighborhood photos. It is not a commercial '
+          'service, and it may change or stop working when the course ends.',
+    ),
+    (
+      '1. Your account',
+      'Use your real email address and a password only you know. You are responsible for '
+          'what is posted from your account. Your username and display name must not '
+          'pretend to be someone else or a business you do not run.',
+    ),
+    (
+      '2. Your stories and photos',
+      'What you post stays yours. By posting a story, a photo, or a Neighborhood Collection '
+          'photo, you let LocalLegends show it to other users inside the app. Only post photos '
+          'you took yourself or have permission to share, and avoid showing people\'s faces '
+          'or private homes without their permission.',
+    ),
+    (
+      '3. Community guidelines',
+      'Share honest stories about places you really visited. Do not post false or paid '
+          'reviews, insults, harassment, hate, spam, or anything illegal or unsafe. Be kind '
+          'to the owners and workers you write about: they are your neighbors. Stories that '
+          'break these rules may be removed.',
+    ),
+    (
+      '4. Points, missions and badges',
+      'Points, levels, missions and badges are for fun only. They have no money value and '
+          'cannot be exchanged for anything. Missions that ask you to visit a place check '
+          'your location, so complete them in person. Points earned by tricking the app may '
+          'be removed.',
+    ),
+    (
+      '5. Places and directions',
+      'Place details, distances and opening information may be incomplete or out of date. '
+          'Directions open Google Maps. Check that a place is open and safe to visit, and '
+          'take care of yourself while exploring.',
+    ),
+    (
+      '6. Changes to these terms',
+      'If these terms change, the new version will be shown here with a new date. Using the '
+          'app after a change means you accept the new terms.',
+    ),
   ];
+
+  @override
+  Widget build(BuildContext context) =>
+      const LegalPage(title: 'Terms and Conditions', sections: sections);
+}
+
+/// Privacy policy: what the app saves, who can see it, and how location
+/// is used. Opened from Profile > Settings > Privacy.
+class PrivacyPolicyScreen extends StatelessWidget {
+  const PrivacyPolicyScreen({super.key});
+
+  static const sections = [
+    (
+      'What we save',
+      'When you sign up: your email address, username and display name. While you use the '
+          'app: your points, missions, badges, the places you support and when, the days you '
+          'checked in, your drafts, and the stories and photos you post. These are saved in '
+          'Google Firebase, which runs the app\'s login and database.',
+    ),
+    (
+      'Who can see it',
+      'Other signed-in users can see your display name, your username, and the stories and '
+          'photos you post. Your points, missions, badges, supported places, check-ins and '
+          'drafts are private: only you can see them. Because you can log in with your '
+          'username, the app can look up the email address that belongs to a username, so '
+          'someone who knows your username could find your email address.',
+    ),
+    (
+      'Your location',
+      'The app uses your location on your phone to show distances, to sort places near you, '
+          'and to check that you are really at a place for "I visited" and the Mystery '
+          'Mission. Your live location is never saved or shared. A story only shows the place '
+          'it is about. You can turn location off at any time in your phone\'s settings; the '
+          'app still works, but distances are estimates and location missions cannot be '
+          'completed.',
+    ),
+    (
+      'Settings on your phone',
+      'Preferences such as the discovery radius and the light or dark theme are saved only '
+          'on your phone.',
+    ),
+    (
+      'Other services',
+      'Maps are loaded from MapTiler or OpenStreetMap, which see the map area you view. '
+          'Tapping Directions opens Google Maps. These services have their own privacy '
+          'policies.',
+    ),
+    (
+      'Photos you remove',
+      'A photo you remove before posting, or one in a draft you discard, is deleted from '
+          'the database.',
+    ),
+    (
+      'Removing your data',
+      'To change your name, use Edit profile. To have a story or your whole account and its '
+          'data deleted, contact the LocalLegends team. We do not sell your data or use it '
+          'for ads.',
+    ),
+    (
+      'Changes to this policy',
+      'If this policy changes, the new version will be shown here with a new date.',
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) =>
+      const LegalPage(title: 'Privacy policy', sections: sections);
+}
+
+/// A page of titled sections (Terms, Privacy policy).
+class LegalPage extends StatelessWidget {
+  const LegalPage({super.key, required this.title, required this.sections});
+
+  final String title;
+  final List<(String, String)> sections;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Terms and Conditions'), backgroundColor: Colors.transparent),
+      appBar: AppBar(title: Text(title), backgroundColor: Colors.transparent),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          for (final (title, body) in _sections) ...[
-            Text(title,
-                style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink)),
+          Text('Last updated $legalUpdated',
+              style: TextStyle(fontSize: 12, color: AppColors.muted)),
+          const SizedBox(height: 16),
+          for (final (heading, body) in sections) ...[
+            Text(heading, style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink)),
             const SizedBox(height: 4),
-            Text(body, style: TextStyle(color: AppColors.muted, height: 1.4)),
+            Text(body, style: TextStyle(color: AppColors.muted, height: 1.45)),
             const SizedBox(height: 16),
           ],
         ],

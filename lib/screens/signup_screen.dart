@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
+import 'settings_screens.dart';
 import '../theme/app_theme.dart';
 import '../utils/validators.dart';
 
@@ -202,6 +203,8 @@ class _SignupScreenState extends State<SignupScreen> {
                             )
                           : const Text('Create account'),
                     ),
+                    const SizedBox(height: 12),
+                    const _AgreeLine(),
                   ],
                 ),
               ),
@@ -209,6 +212,43 @@ class _SignupScreenState extends State<SignupScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// "By creating an account you agree to the Terms and Privacy policy."
+class _AgreeLine extends StatelessWidget {
+  const _AgreeLine();
+
+  void _open(BuildContext context, Widget page) =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+
+  @override
+  Widget build(BuildContext context) {
+    final link = TextButton.styleFrom(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      minimumSize: const Size(0, 32),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      foregroundColor: AppColors.terracotta,
+    );
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text('By creating an account you agree to the',
+            style: TextStyle(fontSize: 12, color: AppColors.muted)),
+        TextButton(
+          style: link,
+          onPressed: () => _open(context, const TermsScreen()),
+          child: const Text('Terms', style: TextStyle(fontSize: 12)),
+        ),
+        Text('and', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+        TextButton(
+          style: link,
+          onPressed: () => _open(context, const PrivacyPolicyScreen()),
+          child: const Text('Privacy policy', style: TextStyle(fontSize: 12)),
+        ),
+      ],
     );
   }
 }
