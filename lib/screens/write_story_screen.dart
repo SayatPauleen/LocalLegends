@@ -68,10 +68,22 @@ class _WriteStoryScreenState extends State<WriteStoryScreen> {
   /// Photos already saved in photos/{id} (from the draft, or saved while
   /// posting), and photos picked but not saved yet.
   final List<String> _savedPhotoIds = [];
+
+  /// Saved photos the user removed. Deleted once the story or draft is
+  /// saved without them (the old draft may still point to them until then).
+  final List<String> _removedPhotoIds = [];
   final List<Uint8List> _newPhotos = [];
   bool _picking = false;
 
   int get _photoCount => _savedPhotoIds.length + _newPhotos.length;
+
+  /// Deletes photos nothing points to anymore, so they don't use up the
+  /// free plan's storage. Doesn't wait: the editor is closing.
+  void _deleteUnused(Iterable<String> ids) {
+    final list = [...ids];
+    if (list.isEmpty) return;
+    context.read<PhotoService>().deleteUnused(list);
+  }
 
   @override
   void initState() {
@@ -177,7 +189,9 @@ class _WriteStoryScreenState extends State<WriteStoryScreen> {
             whatMakesItSpecial: _special.text,
             photoIds: _savedPhotoIds,
           );
-      if (mounted) Navigator.of(context).pop(const _EditorResult(_StoryOutcome.photoFailedDraft));
+      if (!mounted) return;
+      _deleteUnused(_removedPhotoIds);
+      Navigator.of(context).pop(const _EditorResult(_StoryOutcome.photoFailedDraft));
     } catch (e) {
       debugPrint('Could not save draft: $e');
       if (mounted) {
@@ -246,7 +260,9 @@ class _WriteStoryScreenState extends State<WriteStoryScreen> {
             fromDraftId: _draftId,
             photoIds: _savedPhotoIds,
           );
-      if (mounted) Navigator.of(context).pop(_EditorResult(_StoryOutcome.posted, rewards));
+      if (!mounted) return;
+      _deleteUnused(_removedPhotoIds);
+      Navigator.of(context).pop(_EditorResult(_StoryOutcome.posted, rewards));
     } catch (e) {
       debugPrint('Could not post story: $e');
       if (mounted) {
@@ -280,7 +296,9 @@ class _WriteStoryScreenState extends State<WriteStoryScreen> {
           whatMakesItSpecial: _special.text,
           photoIds: _savedPhotoIds,
         );
-    if (mounted) Navigator.of(context).pop(const _EditorResult(_StoryOutcome.savedDraft));
+    if (!mounted) return;
+    _deleteUnused(_removedPhotoIds);
+    Navigator.of(context).pop(const _EditorResult(_StoryOutcome.savedDraft));
   }
 
   Future<void> _discard() async {
@@ -300,7 +318,10 @@ class _WriteStoryScreenState extends State<WriteStoryScreen> {
     if (yes != true || !mounted) return;
     final id = _draftId;
     if (id != null) await context.read<ContentProvider>().discardDraft(id);
-    if (mounted) Navigator.of(context).pop(const _EditorResult(_StoryOutcome.discarded));
+    if (!mounted) return;
+    // Nothing points to these photos anymore.
+    _deleteUnused([..._savedPhotoIds, ..._removedPhotoIds]);
+    Navigator.of(context).pop(const _EditorResult(_StoryOutcome.discarded));
   }
 
   /// Back button with unsaved text: same choice as Discard.
@@ -394,7 +415,10 @@ class _WriteStoryScreenState extends State<WriteStoryScreen> {
                 picking: _picking,
                 enabled: !_busy && !_picking,
                 onAdd: _photoCount < ContentProvider.maxStoryPhotos ? _addPhoto : null,
-                onRemoveSaved: (id) => setState(() => _savedPhotoIds.remove(id)),
+                onRemoveSaved: (id) => setState(() {
+                  _savedPhotoIds.remove(id);
+                  _removedPhotoIds.add(id);
+                }),
                 onRemoveNew: (bytes) => setState(() => _newPhotos.remove(bytes)),
               ),
               const SizedBox(height: 20),

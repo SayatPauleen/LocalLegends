@@ -180,3 +180,11 @@ class MissionReward {
   /// The saved completion this reward belongs to, e.g. `d3_2026-12-09`.
   final String? completionId;
 }
+/// One month in the Support tracker: the places supported that month.
+/// [month] is null for places supported before dates were saved.
+class SupportMonth {
+  const SupportMonth({required this.month, required this.places});
+
+  final DateTime? month;
+  final List<Place> places;
+}

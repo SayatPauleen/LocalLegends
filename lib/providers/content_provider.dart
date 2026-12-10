@@ -77,6 +77,10 @@ class ContentProvider extends ChangeNotifier {
   // Saved per user.
   int _points = 0;
   final Set<String> _supported = {};
+
+  /// When each place was supported (plan B5). Supports saved before this
+  /// existed have no date.
+  final Map<String, DateTime> _supportedAt = {};
   final Map<String, String> _lastCheckIn = {}; // placeId -> day key
   final Map<GemCategory, int> _checkInsByCategory = {};
   String _dailyKey = '';
@@ -167,6 +171,7 @@ class ContentProvider extends ChangeNotifier {
   void _resetUserState() {
     _points = 0;
     _supported.clear();
+    _supportedAt.clear();
     _lastCheckIn.clear();
     _checkInsByCategory.clear();
     _dailyKey = '';
@@ -421,12 +426,38 @@ class ContentProvider extends ChangeNotifier {
   List<Place> get supportedPlaces =>
       places.where((p) => _supported.contains(p.id)).toList();
 
+  /// When [placeId] was supported, or null (not supported, or supported
+  /// before dates were saved).
+  DateTime? supportedSince(String placeId) => _supportedAt[placeId];
+
+  /// The Support tracker (plan B5): supported places grouped by the month
+  /// they were supported, newest month first. Places supported before
+  /// dates were saved come last, with no month.
+  List<SupportMonth> get supportByMonth {
+    final byMonth = <DateTime?, List<Place>>{};
+    for (final p in supportedPlaces) {
+      final at = _supportedAt[p.id];
+      final month = at == null ? null : DateTime(at.year, at.month);
+      byMonth.putIfAbsent(month, () => []).add(p);
+    }
+    final months = byMonth.keys.whereType<DateTime>().toList()..sort((a, b) => b.compareTo(a));
+    DateTime since(Place p) => _supportedAt[p.id] ?? DateTime(0);
+    return [
+      for (final m in months)
+        SupportMonth(month: m, places: byMonth[m]!..sort((a, b) => since(b).compareTo(since(a)))),
+      if (byMonth.containsKey(null)) SupportMonth(month: null, places: byMonth[null]!),
+    ];
+  }
+
   /// Toggles Support (favorite). Returns points earned when supporting.
   Future<List<MissionReward>> toggleSupport(String placeId) async {
     var rewards = const <MissionReward>[];
     if (!_supported.remove(placeId)) {
       _supported.add(placeId);
+      _supportedAt[placeId] = _clock();
       rewards = _progress('d3');
+    } else {
+      _supportedAt.remove(placeId);
     }
     return _onlyNew(rewards, await _save());
   }
@@ -668,6 +699,9 @@ class ContentProvider extends ChangeNotifier {
   Map<String, dynamic> _toMap() => {
         'points': _points,
         'supported': _supported.toList(),
+        'supportedAt': {
+          for (final e in _supportedAt.entries) e.key: e.value.millisecondsSinceEpoch,
+        },
         'lastCheckIn': Map<String, String>.from(_lastCheckIn),
         'checkInsByCategory': {
           for (final e in _checkInsByCategory.entries) e.key.name: e.value,
@@ -702,6 +736,13 @@ class ContentProvider extends ChangeNotifier {
     _resetActivityOnly();
     _points = (m['points'] as num?)?.toInt() ?? 0;
     _supported.addAll(List<String>.from(m['supported'] as List? ?? const []));
+    final at = Map<String, dynamic>.from(m['supportedAt'] as Map? ?? const {});
+    for (final e in at.entries) {
+      final ms = (e.value as num?)?.toInt();
+      if (ms != null && _supported.contains(e.key)) {
+        _supportedAt[e.key] = DateTime.fromMillisecondsSinceEpoch(ms);
+      }
+    }
     _lastCheckIn.addAll(Map<String, String>.from(m['lastCheckIn'] as Map? ?? const {}));
     final byCat = Map<String, dynamic>.from(m['checkInsByCategory'] as Map? ?? const {});
     for (final c in GemCategory.values) {

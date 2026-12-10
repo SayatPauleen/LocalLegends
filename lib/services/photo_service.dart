@@ -1,6 +1,5 @@
-import 'dart:typed_data';
-
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 
 /// Thrown when a picked photo is still too big after compression.
@@ -84,5 +83,23 @@ class PhotoService {
     final blob = snap.data()?['data'];
     if (blob is! Blob) return null;
     return _cache[photoId] = blob.bytes;
+  }
+
+  /// Deletes photos nothing uses anymore (removed from a story before
+  /// posting, a discarded draft, a collection entry that failed to save),
+  /// so they don't fill up the free Spark plan's 1 GB.
+  ///
+  /// Best effort: a failure is only logged, because the screen has already
+  /// moved on and a leftover photo does no harm besides taking space.
+  Future<void> deleteUnused(Iterable<String> photoIds) async {
+    for (final id in {...photoIds}) {
+      if (id.isEmpty) continue;
+      _cache.remove(id);
+      try {
+        await _db.collection('photos').doc(id).delete();
+      } catch (e) {
+        debugPrint('Could not delete unused photo $id: $e');
+      }
+    }
   }
 }

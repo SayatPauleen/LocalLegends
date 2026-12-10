@@ -127,8 +127,9 @@ class _AddCollectionPhotoSheetState extends State<AddCollectionPhotoSheet> {
       _saving = true;
       _error = null;
     });
+    String? photoId;
     try {
-      final photoId = await photos.save(_photo!, ownerUid: uid, usedFor: 'collection');
+      photoId = await photos.save(_photo!, ownerUid: uid, usedFor: 'collection');
       final rewards = await content.addCollectionPhoto(
         collectionId: _isNew ? null : _collection,
         newTitle: _isNew ? _title.text : null,
@@ -141,6 +142,8 @@ class _AddCollectionPhotoSheetState extends State<AddCollectionPhotoSheet> {
     } on PhotoTooLargeException catch (e) {
       if (mounted) setState(() => _error = e.toString());
     } on ArgumentError catch (e) {
+      // Refused before the entry was written, so nothing uses the photo.
+      if (photoId != null) photos.deleteUnused([photoId]);
       if (mounted) setState(() => _error = '${e.message}');
     } catch (e) {
       debugPrint('Could not save collection photo: $e');

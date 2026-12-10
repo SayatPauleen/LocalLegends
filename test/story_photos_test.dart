@@ -22,6 +22,10 @@ class FakePhotoService extends PhotoService {
 
   final bool failSave;
   final List<String> saved = [];
+  final List<String> deleted = [];
+
+  @override
+  Future<void> deleteUnused(Iterable<String> photoIds) async => deleted.addAll(photoIds);
 
   @override
   Future<Uint8List?> pick(ImageSource source) async => _png;
@@ -98,5 +102,28 @@ void main() {
     expect(content.myStories, isEmpty);
     expect(content.drafts.single.text, 'Best lomi.');
     expect(find.text('Photo upload failed. Saved as draft.'), findsOneWidget);
+  });
+
+  testWidgets('discarding the story deletes its saved photos', (tester) async {
+    final photos = FakePhotoService();
+    await openEditor(tester, photos);
+    // Save it as a draft first, so the photo is stored.
+    await tester.tap(find.text('Save draft'));
+    await tester.pumpAndSettle();
+    final draft = content.drafts.single;
+    expect(draft.photoIds, ['ph1']);
+
+    await tester.runAsync(() async {
+      final ctx = tester.element(find.text('open'));
+      WriteStoryScreen.open(ctx, draft: draft);
+    });
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Discard').last);
+    await tester.pumpAndSettle();
+
+    expect(content.drafts, isEmpty);
+    expect(photos.deleted, ['ph1']);
   });
 }

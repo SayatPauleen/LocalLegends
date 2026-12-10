@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/app_models.dart';
 import '../providers/auth_provider.dart';
 import '../providers/content_provider.dart';
+import '../services/photo_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/badge_grid.dart';
 import '../widgets/edit_profile_dialog.dart';
@@ -11,6 +12,7 @@ import '../widgets/place_tile.dart';
 import '../widgets/story_card.dart';
 import 'settings_screens.dart';
 import 'story_detail_screen.dart';
+import 'support_tracker_screen.dart';
 import 'write_story_screen.dart';
 
 /// Profile tab: who you are, your stories, drafts, supported places,
@@ -83,7 +85,11 @@ class ProfileScreen extends StatelessWidget {
               children: [
                 _Stat(value: '${content.storiesSharedCount}', label: 'Stories'),
                 const SizedBox(width: 10),
-                _Stat(value: '${content.supportedCount}', label: 'Supported'),
+                _Stat(
+                  value: '${content.supportedCount}',
+                  label: 'Supported',
+                  onTap: () => SupportTrackerScreen.open(context),
+                ),
                 const SizedBox(width: 10),
                 _Stat(value: '${content.points}', label: 'Points'),
               ],
@@ -156,6 +162,11 @@ class ProfileScreen extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             _SettingsTile(
+              icon: Icons.volunteer_activism_outlined,
+              label: 'Support tracker',
+              onTap: () => SupportTrackerScreen.open(context),
+            ),
+            _SettingsTile(
               icon: Icons.tune,
               label: 'Preferences',
               onTap: () => _open(context, const PreferencesScreen()),
@@ -188,29 +199,37 @@ class ProfileScreen extends StatelessWidget {
 }
 
 class _Stat extends StatelessWidget {
-  const _Stat({required this.value, required this.label});
+  const _Stat({required this.value, required this.label, this.onTap});
 
   final String value;
   final String label;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     return Expanded(
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Colors.white,
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          onTap: onTap,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(value,
-                style: const TextStyle(
-                    fontSize: 20, fontWeight: FontWeight.w700, color: AppColors.ink)),
-            Text(label, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
-          ],
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(value,
+                    style: const TextStyle(
+                        fontSize: 20, fontWeight: FontWeight.w700, color: AppColors.ink)),
+                Text(label, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -237,6 +256,10 @@ class _DraftsList extends StatelessWidget {
     );
     if (yes == true && context.mounted) {
       context.read<ContentProvider>().discardDraft(draft.id);
+      // The draft's photos aren't used by anything else.
+      if (draft.photoIds.isNotEmpty) {
+        context.read<PhotoService>().deleteUnused(draft.photoIds);
+      }
     }
   }
 

@@ -112,6 +112,38 @@ void main() {
     expect(again.drafts.single.photoIds, ['a']);
   });
 
+  test('Support tracker: grouped by month, saved, un-support removes it', () async {
+    final c = await loggedIn();
+    await c.toggleSupport('p1'); // November 2026
+    now = DateTime(2026, 12, 3, 9);
+    await c.toggleSupport('p2'); // December
+    await c.toggleSupport('p4');
+
+    var months = c.supportByMonth;
+    expect(months.map((m) => m.month), [DateTime(2026, 12), DateTime(2026, 11)]);
+    expect(months.first.places.map((p) => p.id), containsAll(['p2', 'p4']));
+    expect(c.supportedSince('p1'), DateTime(2026, 11, 24, 10));
+
+    final again = await loggedIn();
+    expect(again.supportByMonth.first.places, hasLength(2));
+
+    await again.toggleSupport('p1'); // un-support
+    expect(again.supportedSince('p1'), isNull);
+    months = again.supportByMonth;
+    expect(months.single.month, DateTime(2026, 12));
+  });
+
+  test('Support tracker: supports saved before dates go under "Earlier"', () async {
+    store.seed('u1', {
+      'supported': ['p1', 'p2'],
+    });
+    final c = await loggedIn();
+    final months = c.supportByMonth;
+    expect(months.single.month, isNull);
+    expect(months.single.places, hasLength(2));
+    expect(c.supportedCount, 2);
+  });
+
   test('empty stories are rejected', () async {
     final c = await loggedIn();
     await expectLater(
