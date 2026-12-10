@@ -49,5 +49,7 @@
 	<string>Take a photo for a Neighborhood Collection.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Choose a photo for a Neighborhood Collection.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Shows hidden gems near you and checks that you reached a Mystery Mission place.</string>
 </dict>
 </plist>
