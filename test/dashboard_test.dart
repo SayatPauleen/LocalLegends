@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:local_legends/data/activity_store.dart';
 import 'package:local_legends/data/sample_dashboard_repository.dart';
 import 'package:local_legends/providers/content_provider.dart';
+import 'package:local_legends/providers/location_provider.dart';
+import 'package:local_legends/providers/settings_provider.dart';
 import 'package:local_legends/providers/tab_navigator.dart';
 import 'package:local_legends/screens/dashboard_screen.dart';
 import 'package:local_legends/theme/app_theme.dart';
@@ -27,6 +29,9 @@ void main() {
         providers: [
           ChangeNotifierProvider.value(value: content),
           ChangeNotifierProvider.value(value: nav),
+          // Not started, so there's no GPS: stored distances are used.
+          ChangeNotifierProvider(create: (_) => LocationProvider()),
+          ChangeNotifierProvider(create: (_) => SettingsProvider()),
         ],
         child: MaterialApp(
           theme: buildAppTheme(),

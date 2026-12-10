@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../models/app_models.dart';
 import '../models/dashboard_models.dart';
 import '../providers/content_provider.dart';
+import '../providers/location_provider.dart';
+import '../services/location_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/reward_dialog.dart';
 
@@ -87,7 +89,11 @@ class _WriteStoryScreenState extends State<WriteStoryScreen> {
       _special.text.trim().isNotEmpty;
 
   Future<void> _pickPlace() async {
-    final places = context.read<ContentProvider>().places;
+    // Nearest first, with the live distance from GPS when it's known.
+    final user = context.read<LocationProvider>().userLocation;
+    double km(Place p) => liveDistanceKm(p, user);
+    final places = [...context.read<ContentProvider>().places]
+      ..sort((a, b) => km(a).compareTo(km(b)));
     final picked = await showModalBottomSheet<Place>(
       context: context,
       showDragHandle: true,
@@ -104,7 +110,7 @@ class _WriteStoryScreenState extends State<WriteStoryScreen> {
               ListTile(
                 leading: Icon(p.category.icon, color: AppColors.terracotta),
                 title: Text(p.name),
-                subtitle: Text('${p.category.label} · ${p.distanceKm.toStringAsFixed(1)} km'),
+                subtitle: Text('${p.category.label} · ${km(p).toStringAsFixed(1)} km'),
                 trailing: p.id == _place?.id ? const Icon(Icons.check, color: AppColors.teal) : null,
                 onTap: () => Navigator.pop(ctx, p),
               ),

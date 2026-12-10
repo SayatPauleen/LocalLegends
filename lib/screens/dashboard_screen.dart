@@ -4,7 +4,10 @@ import 'package:provider/provider.dart';
 import '../models/app_models.dart';
 import '../models/dashboard_models.dart';
 import '../providers/content_provider.dart';
+import '../providers/location_provider.dart';
+import '../providers/settings_provider.dart';
 import '../providers/tab_navigator.dart';
+import '../services/location_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/place_picker.dart';
 import '../widgets/reward_dialog.dart';
@@ -79,7 +82,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final content = context.watch<ContentProvider>();
     final feed = content.feedStories;
     final stories = _filter == null ? feed : feed.where((s) => s.category == _filter).toList();
-    final nearby = [...content.places]..sort((a, b) => a.distanceKm.compareTo(b.distanceKm));
+    // Live distance from GPS (stored distance until the position is known).
+    final user = context.watch<LocationProvider>().userLocation;
+    final radiusKm = context.watch<SettingsProvider>().radiusKm;
+    double km(Place p) => liveDistanceKm(p, user);
+    final nearby = [...content.places]..sort((a, b) => km(a).compareTo(km(b)));
 
     return SafeArea(
       child: RefreshIndicator(
@@ -190,6 +197,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   final p = nearby[i];
                   return _GemCard(
                     place: p,
+                    distanceKm: km(p),
                     supported: content.isSupported(p.id),
                     onTap: () => PlaceDetailScreen.open(context, p),
                     onSupport: () => _toggleSupport(content, p),
@@ -205,7 +213,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
             const SizedBox(height: 10),
             _MapPreview(
-              label: '${nearby.where((p) => p.distanceKm <= 3).length} gems'
+              // Counts gems within the Discovery radius (Profile > Preferences).
+              label: '${nearby.where((p) => km(p) <= radiusKm).length} gems'
                   '${content.mysteryAccepted ? ' and 1 mission' : ''} nearby',
               onTap: () => _openTab(HomeTabs.explore),
             ),
@@ -652,12 +661,14 @@ class _MissionCard extends StatelessWidget {
 class _GemCard extends StatelessWidget {
   const _GemCard({
     required this.place,
+    required this.distanceKm,
     required this.supported,
     required this.onTap,
     required this.onSupport,
   });
 
   final Place place;
+  final double distanceKm;
   final bool supported;
   final VoidCallback onTap;
   final VoidCallback onSupport;
@@ -721,7 +732,7 @@ class _GemCard extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(10, 2, 10, 0),
                   child: Text(
-                    '${place.distanceKm.toStringAsFixed(1)} km · ${place.storyCount} stories',
+                    '${distanceKm.toStringAsFixed(1)} km · ${place.storyCount} stories',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 11, color: AppColors.muted),

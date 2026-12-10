@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../models/app_models.dart';
 import '../models/dashboard_models.dart';
 import '../providers/content_provider.dart';
+import '../providers/location_provider.dart';
+import '../services/location_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/reward_dialog.dart';
 import '../widgets/story_card.dart';
@@ -68,7 +70,8 @@ class PlaceDetailScreen extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            '${place.category.label} · ${place.distanceKm.toStringAsFixed(1)} km away',
+            '${place.category.label} · '
+            '${liveDistanceKm(place, context.watch<LocationProvider>().userLocation).toStringAsFixed(1)} km away',
             style: const TextStyle(color: AppColors.muted),
           ),
           const SizedBox(height: 12),
