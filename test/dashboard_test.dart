@@ -54,6 +54,14 @@ void main() {
 
   testWidgets('category chip filters the story feed', (tester) async {
     await pumpDashboard(tester);
+    // The sample stories are gone (plan D1), so post two real ones.
+    await tester.runAsync(() async {
+      await content.publishStory(
+          place: content.placeById('p1')!, text: 'Rainy afternoon, steaming bowl of goto.');
+      await content.publishStory(
+          place: content.placeById('p4')!, text: 'Local art students restored the old doors.');
+    });
+    await tester.pumpAndSettle();
     // Story text only appears in the feed, not in the gem cards.
     expect(find.textContaining('Rainy afternoon'), findsOneWidget);
     expect(find.textContaining('Local art students'), findsOneWidget);

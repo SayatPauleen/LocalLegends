@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/dashboard_models.dart';
 import '../models/app_models.dart';
+import 'sample_content_repository.dart' show distanceFromCenterKm, cityCenterLat, cityCenterLng;
 
 /// Where a user's activity (points, supported places, mission progress,
 /// drafts) and the community stories are saved.
@@ -39,8 +40,10 @@ abstract class ActivityStore {
   /// (cached) data because the phone is offline (plan C4).
   Stream<bool> watchOnline();
 
-  /// One-time upload of the sample places.
-  Future<void> seedPlaces(List<Place> places);
+  /// Makes Firestore `places` exactly [places]: writes each one and deletes
+  /// any other (e.g. the old sample places). Used once, see
+  /// ContentProvider.uploadPlaces.
+  Future<void> replacePlaces(List<Place> places);
   
   /// All Neighborhood Transformation collections with their entries,
   /// oldest year first. Collections with no entries are skipped.
@@ -179,10 +182,16 @@ class FirestoreActivityStore implements ActivityStore {
       .map((snap) => !snap.metadata.isFromCache);
 
   @override
-  Future<void> seedPlaces(List<Place> places) async {
+  Future<void> replacePlaces(List<Place> places) async {
+    final col = _db.collection('places');
+    final existing = await col.get();
+    final keep = {for (final p in places) p.id};
     final batch = _db.batch();
+    for (final d in existing.docs) {
+      if (!keep.contains(d.id)) batch.delete(d.reference);
+    }
     for (final p in places) {
-      batch.set(_db.collection('places').doc(p.id), placeToMap(p));
+      batch.set(col.doc(p.id), placeToMap(p));
     }
     await batch.commit();
   }
@@ -313,7 +322,7 @@ class MemoryActivityStore implements ActivityStore {
   Stream<bool> watchOnline() => online.stream;
 
   @override
-  Future<void> seedPlaces(List<Place> places) async {}
+  Future<void> replacePlaces(List<Place> places) async {}
 
   /// Tests can put collections here. Empty means the app shows the samples.
   List<TransformationCollection> collections = [];
@@ -419,8 +428,6 @@ Map<String, dynamic> placeToMap(Place p) => {
       'blurb': p.blurb,
       'lat': p.lat,
       'lng': p.lng,
-      'distanceKm': p.distanceKm,
-      'storyCount': p.storyCount,
     };
 
 Place placeFromMap(String id, Map<String, dynamic> m) => Place(
@@ -433,8 +440,12 @@ Place placeFromMap(String id, Map<String, dynamic> m) => Place(
       blurb: m['blurb'] as String? ?? '',
       lat: (m['lat'] as num?)?.toDouble() ?? 0,
       lng: (m['lng'] as num?)?.toDouble() ?? 0,
-      distanceKm: (m['distanceKm'] as num?)?.toDouble() ?? 0,
-      storyCount: (m['storyCount'] as num?)?.toInt() ?? 0,
+      // Not saved: measured from downtown until GPS gives the real distance.
+      distanceKm: distanceFromCenterKm(
+        (m['lat'] as num?)?.toDouble() ?? cityCenterLat,
+        (m['lng'] as num?)?.toDouble() ?? cityCenterLng,
+      ),
+      storyCount: 0, // counted from the stories, see ContentProvider.storyCountFor
     );
 
 Story storyFromMap(String id, Map<String, dynamic> m) {

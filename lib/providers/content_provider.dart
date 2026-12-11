@@ -132,6 +132,7 @@ class ContentProvider extends ChangeNotifier {
       _placesSub = _store.watchPlaces().listen(
         (list) {
           _places = list;
+          _uploadPlacesIfOutdated(list);
           notifyListeners();
         },
         onError: (e) => debugPrint('Places sync failed: $e'),
@@ -365,6 +366,9 @@ class ContentProvider extends ChangeNotifier {
       .where((s) => s.placeId == place.id || s.placeName == place.name)
       .toList();
 
+  /// How many stories are about [place] (counted, not saved).
+  int storyCountFor(Place place) => storiesForPlace(place).length;
+
   /// Tags used in the stories about [place], most used first (plan D3).
   /// Explore's search matches places by these.
   List<String> tagsForPlace(Place place) {
@@ -484,7 +488,9 @@ class ContentProvider extends ChangeNotifier {
   // ----------------------------------------------------------------- support
 
   bool isSupported(String placeId) => _supported.contains(placeId);
-  int get supportedCount => _supported.length;
+  /// Supported places that still exist (old ids from the sample places
+  /// are ignored).
+  int get supportedCount => supportedPlaces.length;
   List<Place> get supportedPlaces =>
       places.where((p) => _supported.contains(p.id)).toList();
 
@@ -926,6 +932,39 @@ class ContentProvider extends ChangeNotifier {
     super.dispose();
   }
 
-  /// Run once, then remove the call.
-  Future<void> seedPlaces() => _store.seedPlaces(_repo.places());
+  /// Uploads the places in SampleContentRepository to Firestore, replacing
+  /// whatever is there (plan D1). Runs by itself once in a debug run
+  /// (`flutter run`) when the two lists differ; after that, the `places`
+  /// rule is locked and Firestore keeps the list.
+  Future<void> uploadPlaces() => _store.replacePlaces(_repo.places());
+
+  bool _uploadTried = false;
+
+  /// True when Firestore's places differ from the list in the code.
+  bool placesDifferFromCode(List<Place> stored) {
+    final code = _repo.places();
+    if (stored.length != code.length) return true;
+    final byId = {for (final p in stored) p.id: p};
+    for (final p in code) {
+      final s = byId[p.id];
+      if (s == null ||
+          s.name != p.name ||
+          s.category != p.category ||
+          s.blurb != p.blurb ||
+          s.lat != p.lat ||
+          s.lng != p.lng) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  void _uploadPlacesIfOutdated(List<Place> stored) {
+    if (!kDebugMode || _uploadTried || !placesDifferFromCode(stored)) return;
+    _uploadTried = true;
+    uploadPlaces().then(
+      (_) => debugPrint('Places uploaded to Firestore (${_repo.places().length}).'),
+      onError: (Object e) => debugPrint('Could not upload places: $e'),
+    );
+  }
 }

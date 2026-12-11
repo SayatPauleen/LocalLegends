@@ -685,6 +685,7 @@ class _GemCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final stories = context.watch<ContentProvider>().storyCountFor(place);
     return SizedBox(
       width: 156,
       child: Material(
@@ -742,7 +743,7 @@ class _GemCard extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(10, 2, 10, 0),
                   child: Text(
-                    '${distanceKm.toStringAsFixed(1)} km · ${place.storyCount} stories',
+                    '${distanceKm.toStringAsFixed(1)} km · $stories ${stories == 1 ? 'story' : 'stories'}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 11, color: AppColors.muted),

@@ -1,5 +1,7 @@
 import '../models/app_models.dart';
 import '../models/dashboard_models.dart';
+import '../services/location_service.dart';
+import 'package:latlong2/latlong.dart';
 
 /// Made-up sample data for Explore, Missions, Collections and Profile,
 /// like SampleDashboardRepository does for the dashboard. Replace each
@@ -7,58 +9,73 @@ import '../models/dashboard_models.dart';
 class SampleContentRepository {
   const SampleContentRepository();
 
-  List<Place> places() => const [
-        Place(
-          id: 'p1',
-          name: 'Aling Rosa\'s Lomi House',
-          category: GemCategory.streetFood,
-          distanceKm: 0.6,
-          storyCount: 12,
-          blurb: 'Lomi since 1998. Ask for extra chicharon.',
-          lat: 13.7590,
-          lng: 121.0610,
-        ),
-        Place(
-          id: 'p2',
-          name: 'Mang Tonyo\'s Shoe Repair',
-          category: GemCategory.smallBusiness,
-          distanceKm: 0.9,
-          storyCount: 5,
-          blurb: 'Same corner, same tools, three decades.',
-          lat: 13.7540,
-          lng: 121.0550,
-        ),
-        Place(
-          id: 'p3',
-          name: 'Kapeng Barako Corner',
-          category: GemCategory.smallBusiness,
-          distanceKm: 1.2,
-          storyCount: 8,
-          blurb: 'Beans from the owner\'s family farm in Lipa.',
-          lat: 13.7610,
-          lng: 121.0570,
-        ),
-        Place(
-          id: 'p4',
-          name: 'Old Town Heritage Mural',
-          category: GemCategory.cultural,
-          distanceKm: 2.4,
-          storyCount: 17,
-          blurb: 'Each panel is a different decade of the barangay.',
-          lat: 13.7520,
-          lng: 121.0620,
-        ),
-        Place(
-          id: 'p5',
-          name: 'Kuya Ben\'s Fishball Cart',
-          category: GemCategory.streetFood,
-          distanceKm: 0.4,
-          storyCount: 9,
-          blurb: 'Three sauces. The spicy one is homemade.',
-          lat: 13.7565,
-          lng: 121.0583,
-        ),
+  /// The real hidden gems of Batangas City (plan D1), collected by the team
+  /// in December 2026. They are uploaded once to Firestore `places/{id}`
+  /// (see ContentProvider.uploadPlaces) and also used as the fallback list
+  /// until Firestore has them.
+  ///
+  /// The ids p1, p2, p4 and p5 keep their categories from the old sample
+  /// places, so the Mystery clues and tests stay valid.
+  List<Place> places() => [
+        _place('p1', 'Unang Palengke (Lumang Palengke)', GemCategory.streetFood,
+            'The old public market, full of affordable Batangueño meals, kakanin and street food from independent vendors.',
+            13.757033754464372, 121.05532449118702),
+        _place('p2', 'Kape?', GemCategory.smallBusiness,
+            'A neighborhood coffee shop for a slow cup and a relaxing break, run as a local business.',
+            13.760601814600797, 121.05898238669009),
+        _place('p3', 'NG Wanam Food House', GemCategory.smallBusiness,
+            'A local food house serving affordable Filipino meals and home-style dishes.',
+            13.757526269948837, 121.05533592038363),
+        _place('p4', 'Minor Basilica of the Immaculate Conception', GemCategory.cultural,
+            'A historic church with roots in the Spanish colonial period, and a landmark of the city\'s Catholic heritage.',
+            13.754404880350062, 121.05922033996809),
+        _place('p5', 'New Batangas City Public Market', GemCategory.streetFood,
+            'Food stalls and small eateries with affordable Filipino meals, traditional snacks and local specialties.',
+            13.749927661092363, 121.05563286859129),
+        _place('p6', 'Kakang Emong\'s Place Lomi Haus', GemCategory.streetFood,
+            'Known for Batangas-style lomi and chami: a hearty bowl of traditional Batangueño noodles.',
+            13.80370226792078, 121.0886518382164),
+        _place('p7', 'AA\'s Lomi House', GemCategory.streetFood,
+            'Batangas-style lomi with generous toppings, plus other Filipino comfort food.',
+            13.792535404515597, 121.07159931181039),
+        _place('p8', 'Thread Setter', GemCategory.smallBusiness,
+            'Handmade macramé and woven pieces, made and sold by a local crafts business.',
+            13.778824544997677, 121.07205497785803),
+        _place('p9', 'Ann\'s Home Cakes and Pastries', GemCategory.smallBusiness,
+            'Homemade-style carrot cake, red velvet and other baked treats, good for pasalubong.',
+            13.774055499168364, 121.06600845581363),
+        _place('p10', 'Museo Puntong Batangan', GemCategory.cultural,
+            'A local history museum about Batangas City\'s heritage, artifacts and the everyday life of Batangueños.',
+            13.754960048201564, 121.05839416314886),
+        _place('p11', 'Plaza Mabini', GemCategory.cultural,
+            'A public plaza named after the revolutionary hero Apolinario Mabini, and a classic town gathering place.',
+            13.755377832308463, 121.05907909569001),
+        _place('p12', 'Montemaria Pilgrimage and Conference Center', GemCategory.cultural,
+            'A pilgrimage site with the Mother of All Asia monument, overlooking Batangas Bay.',
+            13.64258133320564, 121.04316233856598),
+        _place('p13', 'Acosta-Pastor Ancestral House', GemCategory.cultural,
+            'A historic ancestral home showing how prominent Batangueño families lived in earlier generations.',
+            13.758895741762377, 121.05940602704025),
+        _place('p14', 'Borbon-Rosales Ancestral House', GemCategory.cultural,
+            'An ancestral home tied to prominent Batangas City families, with architecture from past generations.',
+            13.755939968704805, 121.0599237960562),
+        _place('p15', 'Laurel Park', GemCategory.cultural,
+            'A public park and historical landmark named after the Laurel family, at the Capitol Site.',
+            13.766810205921313, 121.06321656567424),
+        _place('p16', 'Batangas Provincial Capitol', GemCategory.cultural,
+            'The provincial government landmark, part of the province\'s political and architectural history.',
+            13.765497203990245, 121.06422507628358),
+        _place('p17', 'Pedestrian Museum: Hilltop', GemCategory.cultural,
+            'An overpass turned into a gallery, with murals and displays on the city\'s history, sea life and traditions.',
+            13.764084589525861, 121.0588988608393),
+        _place('p18', 'Pedestrian Museum: Diversion Road', GemCategory.cultural,
+            'One of the city\'s pedestrian museums: an overpass with murals on local history and culture.',
+            13.790525643309776, 121.06107895335893),
+        _place('p19', 'Pedestrian Museum: Alangilan', GemCategory.cultural,
+            'One of the city\'s pedestrian museums: an overpass with murals on local history and culture.',
+            13.78725040126538, 121.06936110457748),
       ];
+
   List<Mission> missions() => const [
         Mission(
           id: 'd1',
@@ -200,19 +217,25 @@ class SampleContentRepository {
           ],
         ),
       ];
-
-  List<StoryDraft> drafts() => const [
-        StoryDraft(
-          id: 'dr1',
-          placeName: 'Kuya Ben\'s Fishball Cart',
-          text: 'He told me he started the cart to pay for his daughter’s nursing school...',
-          savedAgo: 'Saved 2h ago',
-        ),
-        StoryDraft(
-          id: 'dr2',
-          placeName: 'Kapeng Barako Corner',
-          text: 'The smell of the roasting beans reached the jeepney stop...',
-          savedAgo: 'Saved yesterday',
-        ),
-      ];
 }
+
+/// Downtown Batangas City (Plaza Mabini). Distances are measured from here
+/// while the phone's location isn't known.
+const cityCenterLat = 13.755377832308463;
+const cityCenterLng = 121.05907909569001;
+
+/// Distance from downtown, used until GPS gives the real distance.
+double distanceFromCenterKm(double lat, double lng) =>
+    distanceBetweenKm(const LatLng(cityCenterLat, cityCenterLng), LatLng(lat, lng));
+
+Place _place(String id, String name, GemCategory category, String blurb, double lat, double lng) =>
+    Place(
+      id: id,
+      name: name,
+      category: category,
+      blurb: blurb,
+      lat: lat,
+      lng: lng,
+      distanceKm: distanceFromCenterKm(lat, lng),
+      storyCount: 0,
+    );
