@@ -95,7 +95,7 @@ class _SignupScreenState extends State<SignupScreen> {
     final auth = context.watch<AuthProvider>();
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Create account'),
+        title: const Text('Sign up'),
         backgroundColor: Colors.transparent,
       ),
       body: SafeArea(
@@ -109,6 +109,21 @@ class _SignupScreenState extends State<SignupScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    // Heading and line from the Figma Sign up frame.
+                    Text(
+                      'Become a local legend.',
+                      style: TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'A little curiosity goes a long way.',
+                      style: TextStyle(color: AppColors.muted, fontSize: 15),
+                    ),
+                    const SizedBox(height: 24),
                     TextFormField(
                       controller: _username,
                       autocorrect: false,
