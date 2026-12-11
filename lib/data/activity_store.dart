@@ -80,6 +80,11 @@ abstract class ActivityStore {
     String? placeId,
   });
 
+  /// The years users added to collection [collectionId], oldest first.
+  /// Used for the built-in collections, which have no document of their
+  /// own in `collections`.
+  Future<List<TimelineEntry>> loadEntries(String collectionId);
+
   /// Adds one year (then or now photo) to a collection.
   Future<TimelineEntry> addCollectionEntry({
     required String uid,
@@ -284,6 +289,17 @@ class FirestoreActivityStore implements ActivityStore {
   }
 
   @override
+  Future<List<TimelineEntry>> loadEntries(String collectionId) async {
+    final snap = await _db
+        .collection('collections')
+        .doc(collectionId)
+        .collection('entries')
+        .orderBy('year')
+        .get();
+    return [for (final e in snap.docs) timelineEntryFromMap(e.id, e.data())];
+  }
+
+  @override
   Future<String> createCollection({
     required String uid,
     required String title,
@@ -467,6 +483,13 @@ class MemoryActivityStore implements ActivityStore {
   Future<List<TransformationCollection>> loadCollections() async =>
       collections.where((c) => c.timeline.isNotEmpty).toList();
 
+  /// Years users added to the built-in collections, by collection id.
+  final Map<String, List<TimelineEntry>> builtInEntries = {};
+
+  @override
+  Future<List<TimelineEntry>> loadEntries(String collectionId) async =>
+      List.of(builtInEntries[collectionId] ?? const []);
+
   @override
   Future<String> createCollection({
     required String uid,
@@ -508,6 +531,11 @@ class MemoryActivityStore implements ActivityStore {
       photoId: photoId,
     );
     final i = collections.indexWhere((c) => c.id == collectionId);
+    if (i < 0 && collectionId.startsWith(builtInCollectionPrefix)) {
+      // Built-in collections have no collection document, only entries.
+      (builtInEntries[collectionId] ??= []).add(entry);
+      return entry;
+    }
     if (i < 0) throw StateError('Collection not found.');
     final c = collections[i];
     collections[i] = TransformationCollection(

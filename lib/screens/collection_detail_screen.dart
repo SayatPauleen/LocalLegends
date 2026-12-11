@@ -163,11 +163,18 @@ class _EraTile extends StatelessWidget {
                     child: SizedBox(
                       height: 200,
                       width: double.infinity,
-                      child: entry.photoId == null
-                          ? noPhoto
-                          : StoredPhoto(photoId: entry.photoId, placeholder: noPhoto),
+                      child: entry.hasPhoto
+                          ? EntryPhoto(entry: entry, placeholder: noPhoto)
+                          : noPhoto,
                     ),
                   ),
+                  if (entry.credit != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Photo: ${entry.credit}',
+                      style: TextStyle(fontSize: 11, color: AppColors.muted),
+                    ),
+                  ],
                   const SizedBox(height: 8),
                   Text(entry.caption, style: TextStyle(height: 1.4, color: AppColors.ink)),
                 ],

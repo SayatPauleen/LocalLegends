@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../models/app_models.dart';
 import '../services/photo_service.dart';
 import '../theme/app_theme.dart';
 
@@ -77,5 +78,26 @@ class _StoredPhotoState extends State<StoredPhoto> {
         return Image.memory(bytes, fit: widget.fit, gaplessPlayback: true);
       },
     );
+  }
+}
+/// The photo of a timeline year: bundled with the app (built-in
+/// collections) or saved by a user in Firestore.
+class EntryPhoto extends StatelessWidget {
+  const EntryPhoto({super.key, required this.entry, required this.placeholder});
+
+  final TimelineEntry entry;
+  final Widget placeholder;
+
+  @override
+  Widget build(BuildContext context) {
+    final asset = entry.asset;
+    if (asset != null) {
+      return Image.asset(
+        asset,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stack) => placeholder,
+      );
+    }
+    return StoredPhoto(photoId: entry.photoId, placeholder: placeholder);
   }
 }

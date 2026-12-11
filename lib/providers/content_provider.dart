@@ -128,6 +128,7 @@ class ContentProvider extends ChangeNotifier {
       _places = const [];
       _suggested = const [];
       _collections = const [];
+      _builtInEntries = const {};
     } else {
       _suggestedSub = _store.watchSuggestedPlaces().listen(
         (list) {
@@ -243,9 +244,26 @@ class ContentProvider extends ChangeNotifier {
         ...(_places.isEmpty ? _repo.places() : _places),
         ..._suggested,
       ];
-  // Falls back to the sample data until Firestore has collections.
-  List<TransformationCollection> get collections =>
-      _collections.isEmpty ? _repo.collections() : _collections;
+  /// The built-in Batangas City collections first (with the photos users
+  /// added to them), then the collections users started.
+  List<TransformationCollection> get collections => [
+        for (final c in _repo.collections())
+          _builtInEntries[c.id]?.isNotEmpty == true
+              ? TransformationCollection(
+                  id: c.id,
+                  title: c.title,
+                  kind: c.kind,
+                  placeId: c.placeId,
+                  timeline: [...c.timeline, ..._builtInEntries[c.id]!]
+                    ..sort((a, b) => a.year.compareTo(b.year)),
+                )
+              : c,
+        for (final c in _collections)
+          if (!c.id.startsWith(builtInCollectionPrefix)) c,
+      ];
+
+  /// Years users added to the built-in collections, by collection id.
+  Map<String, List<TimelineEntry>> _builtInEntries = const {};
   List<MissionClue> get missionClues => _seed.missionClues;
 
   List<Place> _places = const [];
@@ -361,8 +379,12 @@ class ContentProvider extends ChangeNotifier {
     final uid = _uid;
     try {
       final list = await _store.loadCollections();
+      final builtIn = {
+        for (final c in _repo.collections()) c.id: await _store.loadEntries(c.id),
+      };
       if (uid != _uid) return; // logged out meanwhile
       _collections = list;
+      _builtInEntries = builtIn;
       notifyListeners();
     } catch (e) {
       // Keeps what's already shown (or the samples).

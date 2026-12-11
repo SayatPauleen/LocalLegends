@@ -149,17 +149,31 @@ class TimelineEntry {
     required this.caption,
     this.id,
     this.photoId,
+    this.asset,
+    this.credit,
   });
 
   final int year;
   final String caption;
 
-  /// The entry's Firestore id (null for sample data).
+  /// The entry's Firestore id (null for built-in entries).
   final String? id;
 
   /// Id of the photo in `photos/{photoId}` (null = no photo yet).
   final String? photoId;
+
+  /// A photo bundled with the app (built-in collections), e.g.
+  /// `assets/collections/capitol_1914.jpg`.
+  final String? asset;
+
+  /// Where a bundled photo comes from, shown under it.
+  final String? credit;
+
+  bool get hasPhoto => photoId != null || asset != null;
 }
+
+/// Ids of the collections that come with the app start with this.
+const builtInCollectionPrefix = 'bc_';
 
 /// Historical transformation of a business, town or city.
 class TransformationCollection {

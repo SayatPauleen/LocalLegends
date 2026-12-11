@@ -69,6 +69,11 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  # Photos of the built-in Batangas City collections (credits in
+  # lib/data/sample_content_repository.dart).
+  assets:
+    - assets/collections/
+
   # Poppins (SIL Open Font License, assets/fonts/OFL.txt), as in the Figma wireframe.
   fonts:
     - family: Poppins

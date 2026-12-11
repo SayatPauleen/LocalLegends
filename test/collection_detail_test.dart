@@ -12,7 +12,8 @@ void main() {
   late ContentProvider content;
 
   Future<void> pump(WidgetTester tester, Widget home) async {
-    tester.view.physicalSize = const Size(1080, 3000);
+    // Tall, so the store's collection below the built-in ones is built.
+    tester.view.physicalSize = const Size(1080, 9000);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
 

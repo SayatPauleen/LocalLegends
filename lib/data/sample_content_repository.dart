@@ -182,38 +182,139 @@ class SampleContentRepository {
   /// Points already earned (sample). Level = every 100 points.
   int points() => 240;
 
+  /// Neighborhood Transformation collections that come with the app: real
+  /// Batangas City landmarks, with dates from the city and provincial
+  /// governments, the Philippine Ports Authority and published histories.
+  /// They are always shown, before the collections users start, and users
+  /// can add their own photos to them.
   List<TransformationCollection> collections() => const [
         TransformationCollection(
-          id: 'c1',
-          title: 'Aling Rosa\'s Lomi House',
-          kind: CollectionKind.business,
+          id: '${builtInCollectionPrefix}basilica',
+          title: 'Minor Basilica of the Immaculate Conception',
+          kind: CollectionKind.city,
+          placeId: 'p4',
           timeline: [
-            TimelineEntry(year: 1998, caption: 'One pot and a bench on the sidewalk.'),
-            TimelineEntry(year: 2006, caption: 'First roof and four tables.'),
-            TimelineEntry(year: 2015, caption: 'The family took over the building next door.'),
-            TimelineEntry(year: 2026, caption: 'Still the same recipe, now with a second branch.'),
+            TimelineEntry(
+              year: 1581,
+              caption: 'Fr. Diego Mojica, an Augustinian, builds the first church on this site.',
+            ),
+            TimelineEntry(
+              year: 1857,
+              caption: 'The present church is completed. It still stands today.',
+            ),
+            TimelineEntry(
+              year: 1948,
+              caption: 'Pope Pius XII names it a minor basilica, the second in the Philippines.',
+            ),
+            TimelineEntry(
+              year: 1950,
+              caption: 'An old postcard labeled "Church, Batangas, P.I." It is undated; '
+                  'the library places it around the 1950s.',
+              asset: 'assets/collections/basilica_1950s.jpg',
+              credit: 'Ortigas Foundation Library (OFI-000523)',
+            ),
+            TimelineEntry(
+              year: 2014,
+              caption: 'The bell tower and white facade today, facing Plaza Mabini.',
+              asset: 'assets/collections/basilica_today.jpg',
+              credit: 'Eric Jam, CC BY-SA 3.0, via Wikimedia Commons',
+            ),
           ],
         ),
         TransformationCollection(
-          id: 'c2',
-          title: 'Alangilan town plaza',
-          kind: CollectionKind.town,
+          id: '${builtInCollectionPrefix}capitol',
+          title: 'Batangas Provincial Capitol',
+          kind: CollectionKind.city,
+          placeId: 'p16',
           timeline: [
-            TimelineEntry(year: 1965, caption: 'Open field used for fiestas.'),
-            TimelineEntry(year: 1988, caption: 'Concrete stage and benches added.'),
-            TimelineEntry(year: 2010, caption: 'Trees planted along the paths.'),
-            TimelineEntry(year: 2026, caption: 'Night market every Friday.'),
+            TimelineEntry(
+              year: 1914,
+              caption: 'Before the Capitol: the old Spanish-era Provincial Government '
+                  'Building in the town center, with calesas waiting outside.',
+              asset: 'assets/collections/capitol_1914.jpg',
+              credit: 'Bureau of Public Works Quarterly Bulletin, July 1914 '
+                  '(via Batangas History, Culture and Folklore)',
+            ),
+            TimelineEntry(
+              year: 1926,
+              caption: 'The new Capitol rises on the hilltop, still wrapped in scaffolding.',
+              asset: 'assets/collections/capitol_1926.jpg',
+              credit: 'Annual Report of the Director of Public Works, 1926 '
+                  '(via Batangas History, Culture and Folklore)',
+            ),
+            TimelineEntry(
+              year: 1935,
+              caption: 'From the air: the finished Capitol stands among open fields, '
+                  'outside the town proper.',
+              asset: 'assets/collections/capitol_1935.jpg',
+              credit: 'United States National Archives, 1935 '
+                  '(via Batangas History, Culture and Folklore)',
+            ),
+            TimelineEntry(
+              year: 2025,
+              caption: 'Today: the same building with its plaza and fountains, '
+                  'now surrounded by the city.',
+              asset: 'assets/collections/capitol_today.jpg',
+            ),
           ],
         ),
         TransformationCollection(
-          id: 'c3',
-          title: 'Batangas City downtown',
+          id: '${builtInCollectionPrefix}plaza_mabini',
+          title: 'Plaza Mabini',
+          kind: CollectionKind.city,
+          placeId: 'p11',
+          timeline: [
+            TimelineEntry(
+              year: 1915,
+              caption: 'Plaza Mabini is inaugurated on July 25.',
+            ),
+            TimelineEntry(
+              year: 1951,
+              caption: 'The modern plaza is built, with a bust of Apolinario Mabini at its center.',
+            ),
+            TimelineEntry(
+              year: 1993,
+              caption: 'Renovated with Philippine Tourism Authority funds. '
+                  'The two old fountains run again.',
+            ),
+            TimelineEntry(
+              year: 2012,
+              caption: 'Palms, lamp posts and a fountain lead to the Mabini monument.',
+              asset: 'assets/collections/plaza_mabini_2012.jpg',
+            ),
+            TimelineEntry(
+              year: 2025,
+              caption: 'Repaved in wide curves of yellow and grey, '
+                  'with a steel pavilion beside the monument.',
+              asset: 'assets/collections/plaza_mabini_recent.jpg',
+            ),
+          ],
+        ),
+        TransformationCollection(
+          id: '${builtInCollectionPrefix}port',
+          title: 'Batangas Port',
           kind: CollectionKind.city,
           timeline: [
-            TimelineEntry(year: 1975, caption: 'Jeepney terminal and wet market.'),
-            TimelineEntry(year: 1995, caption: 'First malls open nearby.'),
-            TimelineEntry(year: 2012, caption: 'Heritage houses restored.'),
-            TimelineEntry(year: 2026, caption: 'Pedestrian-friendly streets on weekends.'),
+            TimelineEntry(
+              year: 1956,
+              caption: 'The Batangas pier is declared a national port.',
+            ),
+            TimelineEntry(
+              year: 2005,
+              caption: 'From the air: new port land is built out into Batangas Bay.',
+              asset: 'assets/collections/port_2005.jpg',
+            ),
+            TimelineEntry(
+              year: 2008,
+              caption: 'Phase II of the container port opens in January.',
+            ),
+            TimelineEntry(
+              year: 2024,
+              caption: 'A new passenger terminal opens on April 26, '
+                  'with room for 8,000 passengers.',
+              asset: 'assets/collections/port_today.jpg',
+              credit: 'Philippine Ship Spotters\' Society (PSSS Aerials)',
+            ),
           ],
         ),
       ];
