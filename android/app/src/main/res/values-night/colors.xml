@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Launch screen colors: same as AppPalette.dark in lib/theme/app_theme.dart -->
+    <color name="splash_background">#1C1712</color>
+    <color name="splash_logo">#D06A44</color>
+</resources>
