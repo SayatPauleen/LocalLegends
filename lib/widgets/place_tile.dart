@@ -49,9 +49,20 @@ class PlaceTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      place.name,
-                      style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            place.name,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink),
+                          ),
+                        ),
+                        if (place.isNew) ...[
+                          const SizedBox(width: 6),
+                          const NewPlaceChip(),
+                        ],
+                      ],
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -124,6 +135,26 @@ class _SupportButton extends StatelessWidget {
                 side: WidgetStatePropertyAll(BorderSide(color: AppColors.teal)),
               ),
             ),
+    );
+  }
+}
+
+/// "New" label on a place a user suggested that is not confirmed yet (F-11).
+class NewPlaceChip extends StatelessWidget {
+  const NewPlaceChip({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: AppColors.tealTint,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(
+        'New',
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.teal),
+      ),
     );
   }
 }

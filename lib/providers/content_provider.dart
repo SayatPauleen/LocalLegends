@@ -121,11 +121,21 @@ class ContentProvider extends ChangeNotifier {
     _resetUserState();
     _placesSub?.cancel();
     _placesSub = null;
+    _suggestedSub?.cancel();
+    _suggestedSub = null;
     _stopWatchingOnline();
     if (uid == null) {
       _places = const [];
+      _suggested = const [];
       _collections = const [];
     } else {
+      _suggestedSub = _store.watchSuggestedPlaces().listen(
+        (list) {
+          _suggested = list;
+          notifyListeners();
+        },
+        onError: (e) => debugPrint('Suggested places sync failed: $e'),
+      );
       // Load this user's saved activity and the community stories.
       _loading = true;
       Future.microtask(() => _load(uid));
@@ -180,6 +190,8 @@ class ContentProvider extends ChangeNotifier {
   /// they can be deleted in the Firebase console.
   List<Story> _withoutOldTestStories(List<Story> stories) {
     bool current(Story s) {
+      // Suggested places may load after the stories, and were never samples.
+      if (isSuggestedPlaceId(s.placeId)) return true;
       final p = placeById(s.placeId);
       return p != null && p.name == s.placeName;
     }
@@ -225,8 +237,12 @@ class ContentProvider extends ChangeNotifier {
 
   // ------------------------------------------------------------- app content
 
-  // Falls back to the sample data until Firestore has places.
-  List<Place> get places => _places.isEmpty ? _repo.places() : _places;
+  // Falls back to the sample data until Firestore has places. Places that
+  // users suggested (F-11) come after the team's places.
+  List<Place> get places => [
+        ...(_places.isEmpty ? _repo.places() : _places),
+        ..._suggested,
+      ];
   // Falls back to the sample data until Firestore has collections.
   List<TransformationCollection> get collections =>
       _collections.isEmpty ? _repo.collections() : _collections;
@@ -234,6 +250,8 @@ class ContentProvider extends ChangeNotifier {
 
   List<Place> _places = const [];
   StreamSubscription<List<Place>>? _placesSub;
+  List<Place> _suggested = const [];
+  StreamSubscription<List<Place>>? _suggestedSub;
 
   // Offline notice (plan C4).
   StreamSubscription<bool>? _onlineSub;
@@ -620,7 +638,120 @@ class ContentProvider extends ChangeNotifier {
           : distanceBetweenKm(userLocation, LatLng(place.lat, place.lng)),
     );
     if (check != VisitCheck.ok) return VisitResult(check);
-    return VisitResult(check, await checkIn(place));
+    final rewards = await checkIn(place);
+    return VisitResult(check, rewards, await _confirmIfNew(place));
+  }
+
+  // ------------------------------------------------- suggest a place (F-11)
+
+  /// Most places one user may suggest in a day (spam limit, checked here;
+  /// the Firestore rules check the fields).
+  static const maxSuggestionsPerDay = 3;
+
+  /// A place with a similar name this close counts as a possible duplicate.
+  static const duplicateRadiusKm = 0.1;
+
+  /// Suggested places must be in the city the app covers (LA1 scope).
+  static bool isInCity(double lat, double lng) =>
+      lat >= 13.60 && lat <= 13.85 && lng >= 120.95 && lng <= 121.15;
+
+  /// How many places [_uid] suggested today.
+  int get suggestionsToday {
+    final today = _dayKey(_clock());
+    return _suggested
+        .where((p) =>
+            p.suggestedBy == _uid &&
+            p.suggestedAt != null &&
+            _dayKey(p.suggestedAt!) == today)
+        .length;
+  }
+
+  static String _plain(String s) => s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+
+  /// A place already in the app within [duplicateRadiusKm] whose name
+  /// contains [name], or the other way round. Null if there is none.
+  Place? similarPlaceNear(String name, double lat, double lng) {
+    final n = _plain(name);
+    if (n.length < 3) return null;
+    for (final p in places) {
+      final other = _plain(p.name);
+      if (other.isEmpty) continue;
+      final close = distanceBetweenKm(LatLng(lat, lng), LatLng(p.lat, p.lng)) <= duplicateRadiusKm;
+      if (close && (other.contains(n) || n.contains(other))) return p;
+    }
+    return null;
+  }
+
+  /// Saves a place the user suggested. It shows for everyone at once,
+  /// marked "New" until [Place.confirmationsNeeded] other users check in.
+  /// Throws [SuggestPlaceException] with a message for the user.
+  Future<Place> suggestPlace({
+    required String name,
+    required GemCategory category,
+    required String blurb,
+    required double lat,
+    required double lng,
+  }) async {
+    final uid = _uid;
+    if (uid == null) throw const SuggestPlaceException('Log in to suggest a place.');
+    final cleanName = name.trim();
+    final cleanBlurb = blurb.trim();
+    if (cleanName.length < 2 || cleanName.length > 60) {
+      throw const SuggestPlaceException('Enter a name of 2 to 60 characters.');
+    }
+    if (cleanBlurb.isEmpty || cleanBlurb.length > 200) {
+      throw const SuggestPlaceException('Say what makes it special, in up to 200 characters.');
+    }
+    if (!isInCity(lat, lng)) {
+      throw const SuggestPlaceException('For now, places must be in Batangas City.');
+    }
+    if (suggestionsToday >= maxSuggestionsPerDay) {
+      throw const SuggestPlaceException(
+          'You can suggest up to $maxSuggestionsPerDay places a day. Try again tomorrow.');
+    }
+    try {
+      final saved = await _store.suggestPlace(Place(
+        id: '',
+        name: cleanName,
+        category: category,
+        distanceKm: distanceFromCenterKm(lat, lng),
+        storyCount: 0,
+        blurb: cleanBlurb,
+        lat: lat,
+        lng: lng,
+        suggestedBy: uid,
+        suggestedAt: _clock(),
+      ));
+      // Shown right away, before Firestore sends the updated list.
+      if (!_suggested.any((p) => p.id == saved.id)) {
+        _suggested = [..._suggested, saved];
+        notifyListeners();
+      }
+      return saved;
+    } catch (e) {
+      debugPrint('Could not suggest a place: $e');
+      throw const SuggestPlaceException('Could not save the place. Check your connection and try again.');
+    }
+  }
+
+  /// After a check-in at a "New" place someone else suggested, counts this
+  /// user as one who confirmed it. Returns true if it did.
+  Future<bool> _confirmIfNew(Place place) async {
+    final uid = _uid;
+    if (uid == null || !place.isNew || place.suggestedBy == uid || place.confirmedBy.contains(uid)) {
+      return false;
+    }
+    try {
+      await _store.confirmSuggestedPlace(place.id, uid);
+      _suggested = [
+        for (final p in _suggested) p.id == place.id ? p.withConfirmation(uid) : p,
+      ];
+      notifyListeners();
+      return true;
+    } catch (e) {
+      debugPrint('Could not confirm the place: $e');
+      return false;
+    }
   }
 
   /// Records a check-in, without a location check. Counts once per place
@@ -1002,6 +1133,7 @@ class ContentProvider extends ChangeNotifier {
   void dispose() {
     _stopWatchingOnline();
     _placesSub?.cancel();
+    _suggestedSub?.cancel();
     super.dispose();
   }
 
@@ -1040,4 +1172,13 @@ class ContentProvider extends ChangeNotifier {
       onError: (Object e) => debugPrint('Could not upload places: $e'),
     );
   }
+}
+
+/// Why a suggested place was not saved, in words for the user.
+class SuggestPlaceException implements Exception {
+  const SuggestPlaceException(this.message);
+  final String message;
+
+  @override
+  String toString() => message;
 }

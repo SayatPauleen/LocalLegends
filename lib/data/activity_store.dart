@@ -40,6 +40,18 @@ abstract class ActivityStore {
   /// (cached) data because the phone is offline (plan C4).
   Stream<bool> watchOnline();
 
+  /// Live list of places that users suggested (F-11), from the
+  /// `suggestedPlaces` collection.
+  Stream<List<Place>> watchSuggestedPlaces();
+
+  /// Saves a place a user suggested and returns it with its id
+  /// (starting with [suggestedPlaceIdPrefix]).
+  Future<Place> suggestPlace(Place place);
+
+  /// Adds [uid] to the people who confirmed suggested place [placeId] by
+  /// checking in there.
+  Future<void> confirmSuggestedPlace(String placeId, String uid);
+
   /// Makes Firestore `places` exactly [places]: writes each one and deletes
   /// any other (e.g. the old sample places). Used once, see
   /// ContentProvider.uploadPlaces.
@@ -95,6 +107,7 @@ class SaveResult {
 ///   users/{uid}/completions/{id}       one per completed mission, never changed
 ///   stories/{storyId}                  every signed-in user can read
 ///   places/{placeId}                   every signed-in user can read
+///   suggestedPlaces/{sug_id}           places users suggested (F-11)
 ///   collections/{id}                   title, kind, placeId?
 ///   collections/{id}/entries/{id}      year, caption, photoId?
 ///   photos/{photoId}                   saved by PhotoService
@@ -182,6 +195,36 @@ class FirestoreActivityStore implements ActivityStore {
       .collection('places')
       .snapshots()
       .map((snap) => [for (final d in snap.docs) placeFromMap(d.id, d.data())]);
+
+  @override
+  Stream<List<Place>> watchSuggestedPlaces() => _db
+      .collection('suggestedPlaces')
+      .snapshots()
+      .map((snap) => [for (final d in snap.docs) suggestedPlaceFromMap(d.id, d.data())]);
+
+  @override
+  Future<Place> suggestPlace(Place place) async {
+    final ref = _db
+        .collection('suggestedPlaces')
+        .doc('$suggestedPlaceIdPrefix${_db.collection('suggestedPlaces').doc().id}');
+    await ref.set({
+      ...placeToMap(place),
+      'createdBy': place.suggestedBy,
+      'createdAt': FieldValue.serverTimestamp(),
+      'confirmedBy': <String>[],
+    });
+    return suggestedPlaceFromMap(ref.id, {
+      ...placeToMap(place),
+      'createdBy': place.suggestedBy,
+      'confirmedBy': <String>[],
+    }, createdAt: place.suggestedAt);
+  }
+
+  @override
+  Future<void> confirmSuggestedPlace(String placeId, String uid) =>
+      _db.collection('suggestedPlaces').doc(placeId).update({
+        'confirmedBy': FieldValue.arrayUnion([uid]),
+      });
 
   /// Firestore says whether a snapshot came from the server or only from
   /// the cache on the phone; from the cache means it can't reach the server.
@@ -343,6 +386,43 @@ class MemoryActivityStore implements ActivityStore {
 
   @override
   Stream<List<Place>> watchPlaces() => const Stream.empty();
+
+  /// Suggested places, newest last. Tests can read or seed this.
+  final List<Place> suggested = [];
+  final _suggestedChanges = StreamController<List<Place>>.broadcast();
+
+  @override
+  Stream<List<Place>> watchSuggestedPlaces() async* {
+    yield List.of(suggested);
+    yield* _suggestedChanges.stream;
+  }
+
+  @override
+  Future<Place> suggestPlace(Place place) async {
+    final saved = Place(
+      id: '$suggestedPlaceIdPrefix${_nextId++}',
+      name: place.name,
+      category: place.category,
+      distanceKm: place.distanceKm,
+      storyCount: 0,
+      blurb: place.blurb,
+      lat: place.lat,
+      lng: place.lng,
+      suggestedBy: place.suggestedBy,
+      suggestedAt: place.suggestedAt,
+    );
+    suggested.add(saved);
+    _suggestedChanges.add(List.of(suggested));
+    return saved;
+  }
+
+  @override
+  Future<void> confirmSuggestedPlace(String placeId, String uid) async {
+    final i = suggested.indexWhere((p) => p.id == placeId);
+    if (i < 0) throw StateError('No suggested place $placeId');
+    suggested[i] = suggested[i].withConfirmation(uid);
+    _suggestedChanges.add(List.of(suggested));
+  }
 
   /// Tests add false or true here to go offline or back online.
   final online = StreamController<bool>.broadcast();
@@ -516,6 +596,28 @@ Place placeFromMap(String id, Map<String, dynamic> m) => Place(
       ),
       storyCount: 0, // counted from the stories, see ContentProvider.storyCountFor
     );
+
+/// A document of `suggestedPlaces`: a place plus who suggested it, when,
+/// and who confirmed it.
+Place suggestedPlaceFromMap(String id, Map<String, dynamic> m, {DateTime? createdAt}) {
+  final base = placeFromMap(id, m);
+  final created = m['createdAt'];
+  return Place(
+    id: base.id,
+    name: base.name,
+    category: base.category,
+    distanceKm: base.distanceKm,
+    storyCount: 0,
+    blurb: base.blurb,
+    lat: base.lat,
+    lng: base.lng,
+    suggestedBy: m['createdBy'] as String? ?? '',
+    suggestedAt: created is Timestamp ? created.toDate() : createdAt ?? DateTime.now(),
+    confirmedBy: [
+      for (final u in m['confirmedBy'] as List? ?? const []) if (u is String) u,
+    ],
+  );
+}
 
 Story storyFromMap(String id, Map<String, dynamic> m) {
   final created = m['createdAt'];

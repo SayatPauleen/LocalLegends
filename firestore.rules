@@ -71,6 +71,39 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Places users suggested (F-11). Shown to everyone marked "New" until
+    // two other users check in there. The team removes fake or repeated
+    // ones in the Firebase console (the console is not bound by rules).
+    match /suggestedPlaces/{placeId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && placeId.matches('^sug_[A-Za-z0-9]+$')
+        && request.resource.data.keys().hasOnly(
+             ['name', 'category', 'blurb', 'lat', 'lng', 'createdBy', 'createdAt', 'confirmedBy'])
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 2
+        && request.resource.data.name.size() <= 60
+        && request.resource.data.blurb is string
+        && request.resource.data.blurb.size() >= 1
+        && request.resource.data.blurb.size() <= 200
+        && request.resource.data.category in ['streetFood', 'smallBusiness', 'cultural']
+        // Batangas City only (LA1 scope).
+        && request.resource.data.lat is number
+        && request.resource.data.lat >= 13.60 && request.resource.data.lat <= 13.85
+        && request.resource.data.lng is number
+        && request.resource.data.lng >= 120.95 && request.resource.data.lng <= 121.15
+        && request.resource.data.confirmedBy == [];
+      // Confirming: another user adds only their own uid, once.
+      allow update: if request.auth != null
+        && request.auth.uid != resource.data.createdBy
+        && !(request.auth.uid in resource.data.confirmedBy)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['confirmedBy'])
+        && request.resource.data.confirmedBy == resource.data.confirmedBy.concat([request.auth.uid]);
+      allow delete: if false;
+    }
+
     // Neighborhood Transformation collections (F-08).
     // TEMPORARY until the team decides who may add photos (P13):
     // any signed-in user can start a collection or add a year, as themselves.
