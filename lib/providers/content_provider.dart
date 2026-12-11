@@ -159,9 +159,10 @@ class ContentProvider extends ChangeNotifier {
       ]);
       if (uid != _uid) return; // logged out or switched user meanwhile
       _applyActivity(results[0] as Map<String, dynamic>);
-      _communityStories = results[1] as List<Story>;
+      _communityStories = _withoutOldTestStories(results[1] as List<Story>);
       _activityLoaded = true;
       _syncError = null;
+      _syncPublicProfile();
     } catch (e) {
       debugPrint('Could not load activity: $e');
       if (uid == _uid) _syncError = 'Could not load your data. Pull down to try again.';
@@ -173,7 +174,31 @@ class ContentProvider extends ChangeNotifier {
     }
   }
 
+  /// Stories posted while testing with the old sample places (plan D1)
+  /// point to a place that no longer exists, or to an id that now has
+  /// another place's name. They are hidden, and in debug runs listed so
+  /// they can be deleted in the Firebase console.
+  List<Story> _withoutOldTestStories(List<Story> stories) {
+    bool current(Story s) {
+      final p = placeById(s.placeId);
+      return p != null && p.name == s.placeName;
+    }
+
+    final old = stories.where((s) => !current(s)).toList();
+    if (old.isNotEmpty && kDebugMode) {
+      debugPrint('Hidden: ${old.length} stories about places that no longer exist. '
+          'Delete them in Firebase console > Firestore > stories:');
+      for (final s in old) {
+        final photos = s.photoIds.isEmpty ? '' : ' (also delete photos/${s.photoIds.join(', photos/')})';
+        debugPrint('  stories/${s.id}: "${s.placeName}" by ${s.authorName}$photos');
+      }
+    }
+    return stories.where(current).toList();
+  }
+
   void _resetUserState() {
+    _publicSaved = null;
+    _profilePublic = null;
     _points = 0;
     _supported.clear();
     _supportedAt.clear();
@@ -382,6 +407,9 @@ class ContentProvider extends ChangeNotifier {
   }
 
   /// Posts a story and returns the points it earned (may be empty).
+  /// [postedFrom] is the phone's position, given only when Privacy >
+  /// Attach location is on: within [visitRadiusKm] the story is marked
+  /// as written on-site. The position itself is not saved.
   Future<List<MissionReward>> publishStory({
     required Place place,
     required String text,
@@ -390,6 +418,7 @@ class ContentProvider extends ChangeNotifier {
     String? fromDraftId,
     List<String> photoIds = const [],
     List<String> tags = const [],
+    LatLng? postedFrom,
   }) async {
     final uid = _uid;
     if (uid == null) throw StateError('Log in first.');
@@ -417,6 +446,9 @@ class ContentProvider extends ChangeNotifier {
       createdAt: now,
       photoIds: List.unmodifiable(photoIds),
       tags: List.unmodifiable(cleanTags(tags)),
+      // Privacy > Attach location: only "posted at the place" is saved.
+      onSite: postedFrom != null &&
+          distanceBetweenKm(postedFrom, LatLng(place.lat, place.lng)) <= visitRadiusKm,
     );
     final saved = await _store.publishStory(draft);
     _communityStories = [saved, ..._communityStories];
@@ -527,8 +559,49 @@ class ContentProvider extends ChangeNotifier {
     } else {
       _supportedAt.remove(placeId);
     }
+    _syncPublicProfile();
     return _onlyNew(rewards, await _save());
   }
+
+  // ---------------------------------------------------------- public profile
+
+  // Privacy switches (plan D4), from SettingsProvider through main.dart.
+  bool? _profilePublic;
+  bool _showSupported = false;
+
+  // What was last saved to users/{uid}, so nothing is written twice.
+  String? _publicSaved;
+
+  /// Called from main.dart with the Privacy settings once they're loaded.
+  /// Saves them to users/{uid}, where other users read them.
+  void setPrivacy({required bool publicProfile, required bool showSupported}) {
+    _profilePublic = publicProfile;
+    _showSupported = showSupported;
+    _syncPublicProfile();
+  }
+
+  Future<void> _syncPublicProfile() async {
+    final uid = _uid;
+    final isPublic = _profilePublic;
+    if (uid == null || isPublic == null || !_activityLoaded) return;
+    final ids = isPublic && _showSupported ? (supportedPlaces.map((p) => p.id).toList()..sort()) : null;
+    final key = '$uid|$isPublic|${ids?.join(',')}';
+    if (key == _publicSaved) return;
+    _publicSaved = key;
+    try {
+      await _store.savePublicProfile(uid, isPublic: isPublic, supportedPlaceIds: ids);
+    } catch (e) {
+      debugPrint('Could not save the public profile: $e');
+      if (_publicSaved == key) _publicSaved = null; // try again next time
+    }
+  }
+
+  /// Another user's profile (null when it doesn't exist).
+  Future<PublicProfile?> publicProfileOf(String uid) => _store.loadPublicProfile(uid);
+
+  /// The stories [uid] posted, newest first.
+  List<Story> storiesBy(String uid) =>
+      _communityStories.where((s) => s.authorUid == uid).toList();
 
   // ---------------------------------------------------------------- check in
 

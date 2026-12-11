@@ -21,17 +21,26 @@ Future<void> main() async {
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => AuthProvider(AuthService())),
-        // ContentProvider follows the logged-in user: it loads their saved
-        // activity on log in and clears it on log out.
-        ChangeNotifierProxyProvider<AuthProvider, ContentProvider>(
-          create: (_) => ContentProvider(store: FirestoreActivityStore()),
-          update: (_, auth, content) =>
-              content!..attachUser(auth.user?.uid, authorNameFor(auth)),
-        ),
-        // Settings follow the logged-in user too (saved on the phone).
+        // Settings follow the logged-in user (saved on the phone).
         ChangeNotifierProxyProvider<AuthProvider, SettingsProvider>(
           create: (_) => SettingsProvider(),
           update: (_, auth, settings) => settings!..attachUser(auth.user?.uid),
+        ),
+        // ContentProvider follows the logged-in user too: it loads their saved
+        // activity on log in and clears it on log out. It also gets the
+        // Privacy switches, to save what others see on the profile.
+        ChangeNotifierProxyProvider2<AuthProvider, SettingsProvider, ContentProvider>(
+          create: (_) => ContentProvider(store: FirestoreActivityStore()),
+          update: (_, auth, settings, content) {
+            content!.attachUser(auth.user?.uid, authorNameFor(auth));
+            if (settings.isLoaded && settings.uid == content.uid) {
+              content.setPrivacy(
+                publicProfile: settings.publicProfile,
+                showSupported: settings.showSupported,
+              );
+            }
+            return content;
+          },
         ),
         ChangeNotifierProvider(create: (_) => TabNavigator()),
         ChangeNotifierProvider(create: (_) => LocationProvider()..start()),

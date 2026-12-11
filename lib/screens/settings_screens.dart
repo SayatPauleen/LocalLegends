@@ -89,20 +89,22 @@ class PrivacyScreen extends StatelessWidget {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Public profile'),
-            subtitle: const Text('Others can see your username and stories'),
+            subtitle: const Text('Others can open your profile from your stories'),
             value: s.publicProfile,
             onChanged: ready ? s.setPublicProfile : null,
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Show places I support'),
+            subtitle: const Text('Listed on your profile for others to see'),
             value: s.showSupported,
-            onChanged: ready ? s.setShowSupported : null,
+            // Only matters while the profile is public.
+            onChanged: ready && s.publicProfile ? s.setShowSupported : null,
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Attach location to my stories'),
-            subtitle: const Text('Only the place, never your live location'),
+            subtitle: const Text('Marks a story written at the place. Your position is never saved'),
             value: s.shareLocation,
             onChanged: ready ? s.setShareLocation : null,
           ),
@@ -124,7 +126,7 @@ class PrivacyScreen extends StatelessWidget {
 }
 
 /// When the Terms and the Privacy policy last changed. Update it with them.
-const legalUpdated = 'December 10, 2026';
+const legalUpdated = 'December 11, 2026';
 
 /// Terms and Conditions (Profile > Settings).
 class TermsScreen extends StatelessWidget {
@@ -199,7 +201,9 @@ class PrivacyPolicyScreen extends StatelessWidget {
     (
       'Who can see it',
       'Other signed-in users can see your display name, your username, and the stories and '
-          'photos you post. Your points, missions, badges, supported places, check-ins and '
+          'photos you post, and your profile page (unless you turn off Public profile in '
+          'Settings > Privacy). The places you support are listed there only if you turn on '
+          '"Show places I support". Your points, missions, badges, check-ins and '
           'drafts are private: only you can see them. Because you can log in with your '
           'username, the app can look up the email address that belongs to a username, so '
           'someone who knows your username could find your email address.',
@@ -209,7 +213,9 @@ class PrivacyPolicyScreen extends StatelessWidget {
       'The app uses your location on your phone to show distances, to sort places near you, '
           'and to check that you are really at a place for "I visited" and the Mystery '
           'Mission. Your live location is never saved or shared. A story only shows the place '
-          'it is about. You can turn location off at any time in your phone\'s settings; the '
+          'it is about; with "Attach location to my stories" on, it also says if it was '
+          'written at the place, but not where you were. '
+          'You can turn location off at any time in your phone\'s settings; the '
           'app still works, but distances are estimates and location missions cannot be '
           'completed.',
     ),

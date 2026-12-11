@@ -24,7 +24,7 @@ void main() {
     expect(s.nearbyAlerts, isTrue);
     expect(s.radiusKm, 3);
     expect(s.publicProfile, isTrue);
-    expect(s.showSupported, isTrue);
+    expect(s.showSupported, isFalse);
     expect(s.shareLocation, isFalse);
   });
 
@@ -34,7 +34,7 @@ void main() {
     await s.setNearbyAlerts(false);
     await s.setRadiusKm(7);
     await s.setPublicProfile(false);
-    await s.setShowSupported(false);
+    await s.setShowSupported(true);
     await s.setShareLocation(true);
 
     final prefs = await SharedPreferences.getInstance();
@@ -45,7 +45,7 @@ void main() {
     expect(again.nearbyAlerts, isFalse);
     expect(again.radiusKm, 7);
     expect(again.publicProfile, isFalse);
-    expect(again.showSupported, isFalse);
+    expect(again.showSupported, isTrue);
     expect(again.shareLocation, isTrue);
   });
 

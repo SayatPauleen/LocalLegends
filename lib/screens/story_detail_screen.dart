@@ -3,11 +3,14 @@ import 'package:provider/provider.dart';
 
 import '../models/dashboard_models.dart';
 import '../providers/content_provider.dart';
+import '../providers/location_provider.dart';
 import '../providers/tab_navigator.dart';
+import '../services/location_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/reward_dialog.dart';
 import '../widgets/story_photos.dart';
 import 'place_detail_screen.dart';
+import 'user_profile_screen.dart';
 
 /// The full story: text, who they met, what makes the place special,
 /// and buttons to support or open the place.
@@ -38,6 +41,8 @@ class StoryDetailScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final content = context.watch<ContentProvider>();
     final place = content.placeForStory(story);
+    final user = context.watch<LocationProvider?>()?.userLocation;
+    final km = place == null ? story.distanceKm : liveDistanceKm(place, user);
     final supported = place != null && content.isSupported(place.id);
     final isMine = story.authorUid != null && story.authorUid == content.uid;
 
@@ -46,35 +51,56 @@ class StoryDetailScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
-          Row(
-            children: [
-              CircleAvatar(
-                radius: 22,
-                backgroundColor: AppColors.teal,
-                child: Text(
-                  story.authorName.replaceAll('@', '').isEmpty
-                      ? '?'
-                      : story.authorName.replaceAll('@', '')[0].toUpperCase(),
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+          InkWell(
+            // The author's profile (plan D4).
+            onTap: story.authorUid == null
+                ? null
+                : () => UserProfileScreen.open(context,
+                    uid: story.authorUid!, name: story.authorName),
+            borderRadius: BorderRadius.circular(12),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 22,
+                  backgroundColor: AppColors.teal,
+                  child: Text(
+                    story.authorName.replaceAll('@', '').isEmpty
+                        ? '?'
+                        : story.authorName.replaceAll('@', '')[0].toUpperCase(),
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      isMine ? '${story.authorName} (you)' : story.authorName,
-                      style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink),
-                    ),
-                    Text(
-                      'at ${story.placeName} · ${story.postedAgo}',
-                      style: TextStyle(fontSize: 12, color: AppColors.muted),
-                    ),
-                  ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        isMine ? '${story.authorName} (you)' : story.authorName,
+                        style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink),
+                      ),
+                      Text(
+                        'at ${story.placeName} · ${story.postedAgo}',
+                        style: TextStyle(fontSize: 12, color: AppColors.muted),
+                      ),
+                      if (story.onSite)
+                        Row(
+                          children: [
+                            Icon(Icons.verified, size: 14, color: AppColors.teal),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Written at the place',
+                              style: TextStyle(
+                                  fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.teal),
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+                if (story.authorUid != null) Icon(Icons.chevron_right, color: AppColors.muted),
+              ],
+            ),
           ),
           if (story.photoIds.isNotEmpty) ...[
             const SizedBox(height: 18),
@@ -120,7 +146,7 @@ class StoryDetailScreen extends StatelessWidget {
               Icon(story.category.icon, size: 18, color: AppColors.terracotta),
               const SizedBox(width: 6),
               Text(
-                '${story.category.label} · ${story.distanceKm.toStringAsFixed(1)} km away',
+                '${story.category.label} · ${km.toStringAsFixed(1)} km away',
                 style: TextStyle(color: AppColors.muted),
               ),
             ],

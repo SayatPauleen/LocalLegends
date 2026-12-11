@@ -52,6 +52,9 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   GemCategory? _filter; // null means "All"
+
+  /// Show stories from every place, not only within the Discovery radius.
+  bool _allStories = false;
   final _search = TextEditingController();
 
   @override
@@ -83,12 +86,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final content = context.watch<ContentProvider>();
-    final feed = content.feedStories;
-    final stories = _filter == null ? feed : feed.where((s) => s.category == _filter).toList();
-    // Live distance from GPS (stored distance until the position is known).
+    // Live distance from GPS (from downtown until the position is known).
     final user = context.watch<LocationProvider>().userLocation;
     final radiusKm = context.watch<SettingsProvider>().radiusKm;
     double km(Place p) => liveDistanceKm(p, user);
+
+    // "Stories near you" (plan D2): stories about places within the
+    // Discovery radius, unless "Show all" is on.
+    final inCategory = _filter == null
+        ? content.feedStories
+        : content.feedStories.where((s) => s.category == _filter).toList();
+    bool isNear(Story s) {
+      final place = content.placeForStory(s);
+      return place != null && km(place) <= radiusKm;
+    }
+    final stories = _allStories ? inCategory : inCategory.where(isNear).toList();
+    final fartherStories = inCategory.length - inCategory.where(isNear).length;
     final nearby = [...content.places]..sort((a, b) => km(a).compareTo(km(b)));
     final inRadius = nearby.where((p) => km(p) <= radiusKm).toList();
 
@@ -242,6 +255,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ],
               ),
             ),
+            // "Within 3 km · Show all (+2)", like Explore.
+            if (fartherStories > 0 || _allStories)
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _allStories
+                          ? 'All stories'
+                          : 'Within ${radiusKm.round()} km',
+                      style: TextStyle(fontSize: 12, color: AppColors.muted),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => setState(() => _allStories = !_allStories),
+                    child: Text(_allStories
+                        ? 'Only within ${radiusKm.round()} km'
+                        : 'Show all (+$fartherStories)'),
+                  ),
+                ],
+              ),
             const SizedBox(height: 12),
             if (stories.isEmpty)
               Padding(
@@ -249,9 +282,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 child: Column(
                   children: [
                     Text(
-                      _filter == null
-                          ? 'No stories yet. Be the first to share one about a place you love.'
-                          : 'No stories in this category yet. Be the first to share one.',
+                      fartherStories > 0
+                          ? 'No stories within ${radiusKm.round()} km yet. Tap "Show all", '
+                              'or be the first to share one nearby.'
+                          : _filter == null
+                              ? 'No stories yet. Be the first to share one about a place you love.'
+                              : 'No stories in this category yet. Be the first to share one.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: AppColors.muted),
                     ),

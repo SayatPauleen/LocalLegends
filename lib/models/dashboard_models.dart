@@ -48,6 +48,7 @@ class Story {
     this.createdAt,
     this.photoIds = const [],
     this.tags = const [],
+    this.onSite = false,
   });
 
   final String id;
@@ -72,6 +73,10 @@ class Story {
 
   /// Tags without "#", e.g. ["budget", "familyowned"] (see utils/tags.dart).
   final List<String> tags;
+
+  /// True when the author posted it at the place (Privacy > Attach
+  /// location, plan D4). Only this yes/no is saved, never a position.
+  final bool onSite;
 }
 
 /// A Mystery Mission clue (F-07). [placeId] is the place the clue points

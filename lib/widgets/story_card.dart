@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../models/dashboard_models.dart';
+import '../providers/content_provider.dart';
+import '../providers/location_provider.dart';
+import '../services/location_service.dart';
 import '../theme/app_theme.dart';
 import 'stored_photo.dart';
 
-/// One story in the feed. Shows the story text and a support count,
+/// One story in the feed. Shows the story text, the live distance to its
+/// place, and "You support this" when you do,
 /// never a star rating.
 class StoryCard extends StatelessWidget {
   const StoryCard({super.key, required this.story, this.onTap});
@@ -14,6 +19,12 @@ class StoryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final content = context.watch<ContentProvider>();
+    final place = content.placeForStory(story);
+    // Live distance when GPS is known (plan D2); the place may be gone.
+    final user = context.watch<LocationProvider?>()?.userLocation;
+    final km = place == null ? story.distanceKm : liveDistanceKm(place, user);
+    final supported = place != null && content.isSupported(place.id);
     return Material(
       color: AppColors.surface,
       borderRadius: BorderRadius.circular(16),
@@ -55,7 +66,7 @@ class StoryCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${story.category.label} · ${story.distanceKm.toStringAsFixed(1)} km away',
+                          '${story.category.label} · ${km.toStringAsFixed(1)} km away',
                           style: TextStyle(fontSize: 12, color: AppColors.muted),
                         ),
                       ],
@@ -123,17 +134,29 @@ class StoryCard extends StatelessWidget {
                     '${story.authorName} · ${story.postedAgo}',
                     style: TextStyle(fontSize: 12, color: AppColors.muted),
                   ),
-                  const Spacer(),
-                  Icon(Icons.volunteer_activism, size: 16, color: AppColors.teal),
-                  const SizedBox(width: 4),
-                  Text(
-                    '${story.supportCount} supported',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.teal,
+                  // Written at the place (Privacy > Attach location).
+                  if (story.onSite) ...[
+                    const SizedBox(width: 4),
+                    Tooltip(
+                      message: 'Written at the place',
+                      child: Icon(Icons.verified, size: 14, color: AppColors.teal),
                     ),
-                  ),
+                  ],
+                  const Spacer(),
+                  // Supports are private, so there is no total to show
+                  // (it was always 0); just whether you support the place.
+                  if (supported) ...[
+                    Icon(Icons.volunteer_activism, size: 16, color: AppColors.teal),
+                    const SizedBox(width: 4),
+                    Text(
+                      'You support this',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.teal,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ],

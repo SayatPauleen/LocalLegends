@@ -192,3 +192,26 @@ class SupportMonth {
   final DateTime? month;
   final List<Place> places;
 }
+
+/// What other users see on someone's profile (plan D4, Privacy switches).
+/// Read from users/{uid}, which every signed-in user can read.
+class PublicProfile {
+  const PublicProfile({
+    required this.uid,
+    required this.username,
+    required this.displayName,
+    required this.isPublic,
+    this.supportedPlaceIds,
+  });
+
+  final String uid;
+  final String username;
+  final String displayName;
+
+  /// False when the user turned off Privacy > Public profile.
+  final bool isPublic;
+
+  /// The places the user supports, or null when they keep them hidden
+  /// (Privacy > Show places I support).
+  final List<String>? supportedPlaceIds;
+}

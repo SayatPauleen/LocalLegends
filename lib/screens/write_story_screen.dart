@@ -8,6 +8,7 @@ import '../models/app_models.dart';
 import '../models/dashboard_models.dart';
 import '../providers/content_provider.dart';
 import '../providers/location_provider.dart';
+import '../providers/settings_provider.dart';
 import '../services/location_service.dart';
 import '../services/photo_service.dart';
 import '../theme/app_theme.dart';
@@ -300,6 +301,9 @@ class _WriteStoryScreenState extends State<WriteStoryScreen> {
             fromDraftId: _draftId,
             photoIds: _savedPhotoIds,
             tags: _tags,
+            postedFrom: context.read<SettingsProvider?>()?.shareLocation == true
+                ? context.read<LocationProvider?>()?.userLocation
+                : null,
           );
       if (!mounted) return;
       _deleteUnused(_removedPhotoIds);

@@ -73,6 +73,26 @@ void main() {
     expect(find.textContaining('Local art students'), findsOneWidget);
   });
 
+  testWidgets('Stories near you: only places within the radius, Show all for the rest',
+      (tester) async {
+    await pumpDashboard(tester);
+    await tester.runAsync(() async {
+      // No GPS in tests: distances are from downtown, radius is 3 km.
+      await content.publishStory(
+          place: content.placeById('p4')!, text: 'Mass at the basilica downtown.');
+      await content.publishStory(
+          place: content.placeById('p12')!, text: 'Sunset at Montemaria, far south.');
+    });
+    await tester.pumpAndSettle();
+    expect(find.textContaining('basilica downtown'), findsOneWidget);
+    expect(find.textContaining('Montemaria, far south'), findsNothing);
+    expect(find.textContaining(RegExp(r'\d+ supported')), findsNothing); // no fake count
+
+    await tester.tap(find.text('Show all (+1)'));
+    await tester.pump();
+    expect(find.textContaining('Montemaria, far south'), findsOneWidget);
+  });
+
   testWidgets('Different one changes the clue, Accept starts the mission', (tester) async {
     await pumpDashboard(tester);
     final first = SampleDashboardRepository().load().missionClues.first.clue;

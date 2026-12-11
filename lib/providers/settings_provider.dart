@@ -15,7 +15,7 @@ class SettingsProvider extends ChangeNotifier {
   static const minRadiusKm = 1.0;
   static const maxRadiusKm = 10.0;
   static const defaultPublicProfile = true;
-  static const defaultShowSupported = true;
+  static const defaultShowSupported = false; // supported places were private before plan D4
   static const defaultShareLocation = false;
 
   /// Light, Dark or System (plan C1). Saved for the whole phone, not per

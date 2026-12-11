@@ -44,7 +44,18 @@ abstract class ActivityStore {
   /// any other (e.g. the old sample places). Used once, see
   /// ContentProvider.uploadPlaces.
   Future<void> replacePlaces(List<Place> places);
-  
+
+  /// Saves what others see on [uid]'s profile in users/{uid} (plan D4).
+  /// [supportedPlaceIds] is null to keep the supported places hidden.
+  Future<void> savePublicProfile(
+    String uid, {
+    required bool isPublic,
+    List<String>? supportedPlaceIds,
+  });
+
+  /// [uid]'s public profile, or null when users/{uid} doesn't exist.
+  Future<PublicProfile?> loadPublicProfile(String uid);
+
   /// All Neighborhood Transformation collections with their entries,
   /// oldest year first. Collections with no entries are skipped.
   Future<List<TransformationCollection>> loadCollections();
@@ -197,6 +208,24 @@ class FirestoreActivityStore implements ActivityStore {
   }
 
   @override
+  Future<void> savePublicProfile(
+    String uid, {
+    required bool isPublic,
+    List<String>? supportedPlaceIds,
+  }) =>
+      _db.collection('users').doc(uid).set({
+        'publicProfile': isPublic,
+        'supportedPlaceIds': supportedPlaceIds ?? FieldValue.delete(),
+      }, SetOptions(merge: true));
+
+  @override
+  Future<PublicProfile?> loadPublicProfile(String uid) async {
+    final snap = await _db.collection('users').doc(uid).get();
+    final m = snap.data();
+    return m == null ? null : publicProfileFromMap(uid, m);
+  }
+
+  @override
   Future<List<TransformationCollection>> loadCollections() async {
     final snap = await _db.collection('collections').get();
     final list = await Future.wait(snap.docs.map((d) async {
@@ -324,6 +353,33 @@ class MemoryActivityStore implements ActivityStore {
   @override
   Future<void> replacePlaces(List<Place> places) async {}
 
+  /// users/{uid} documents. Tests can put one here with [seedUser].
+  final Map<String, Map<String, dynamic>> users = {};
+
+  void seedUser(String uid, Map<String, dynamic> data) =>
+      users[uid] = Map<String, dynamic>.from(data);
+
+  @override
+  Future<void> savePublicProfile(
+    String uid, {
+    required bool isPublic,
+    List<String>? supportedPlaceIds,
+  }) async {
+    final doc = users.putIfAbsent(uid, () => {});
+    doc['publicProfile'] = isPublic;
+    if (supportedPlaceIds == null) {
+      doc.remove('supportedPlaceIds');
+    } else {
+      doc['supportedPlaceIds'] = List.of(supportedPlaceIds);
+    }
+  }
+
+  @override
+  Future<PublicProfile?> loadPublicProfile(String uid) async {
+    final m = users[uid];
+    return m == null ? null : publicProfileFromMap(uid, m);
+  }
+
   /// Tests can put collections here. Empty means the app shows the samples.
   List<TransformationCollection> collections = [];
 
@@ -420,7 +476,20 @@ Map<String, dynamic> storyToMap(Story s) => {
       'distanceKm': s.distanceKm,
       if (s.photoIds.isNotEmpty) 'photoIds': s.photoIds,
       if (s.tags.isNotEmpty) 'tags': s.tags,
+      if (s.onSite) 'onSite': true,
     };
+
+/// Profiles made before plan D4 have no `publicProfile`: they count as
+/// public, with the supported places hidden.
+PublicProfile publicProfileFromMap(String uid, Map<String, dynamic> m) => PublicProfile(
+      uid: uid,
+      username: m['username'] as String? ?? '',
+      displayName: m['displayName'] as String? ?? '',
+      isPublic: m['publicProfile'] as bool? ?? true,
+      supportedPlaceIds: m['supportedPlaceIds'] is List
+          ? [for (final id in m['supportedPlaceIds'] as List) if (id is String) id]
+          : null,
+    );
 
 Map<String, dynamic> placeToMap(Place p) => {
       'name': p.name,
@@ -472,6 +541,7 @@ Story storyFromMap(String id, Map<String, dynamic> m) {
     createdAt: createdAt,
     photoIds: [for (final id in (m['photoIds'] as List? ?? const [])) if (id is String) id],
     tags: [for (final t in (m['tags'] as List? ?? const [])) if (t is String) t],
+    onSite: m['onSite'] == true,
   );
 }
 
@@ -491,6 +561,7 @@ Story copyStoryWithId(Story s, String id) => Story(
       createdAt: s.createdAt,
       photoIds: s.photoIds,
       tags: s.tags,
+      onSite: s.onSite,
     );
 
 /// "Just now", "5m ago", "3h ago", "Yesterday", "4d ago", or a date.
