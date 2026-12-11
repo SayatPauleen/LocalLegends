@@ -15,7 +15,7 @@ enum _Stage { welcome, onboarding, login }
 /// check auth on its own.
 ///
 /// Revision 2 flow:
-///   app start -> Splash (at least 1.2 s)
+///   app start -> Splash (at least 2 s)
 ///     logged in  -> HomeShell
 ///     logged out -> Splash with "Let's explore"
 ///                     -> Onboarding (first time only) -> Sign up / Log in
@@ -30,14 +30,18 @@ class AuthGate extends StatefulWidget {
 class _AuthGateState extends State<AuthGate> {
   static const _onboardingSeenKey = 'onboardingSeen';
 
+  /// How long the splash stays at app start, even when the session loads
+  /// faster.
+  static const minSplash = Duration(milliseconds: 2000);
+
   _Stage _stage = _Stage.welcome;
   bool _minSplashDone = false;
 
   @override
   void initState() {
     super.initState();
-    // Keep the splash up briefly so it doesn't just flash.
-    Future.delayed(const Duration(milliseconds: 1200), () {
+    // Keep the splash up long enough to read, so it doesn't just flash.
+    Future.delayed(minSplash, () {
       if (mounted) setState(() => _minSplashDone = true);
     });
   }
@@ -69,6 +73,8 @@ class _AuthGateState extends State<AuthGate> {
       return const SplashScreen();
     }
     if (status == AuthStatus.authenticated) {
+      // After logging out, start again from the splash, not the login form.
+      _stage = _Stage.welcome;
       return const HomeShell();
     }
 
