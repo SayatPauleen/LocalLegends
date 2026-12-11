@@ -10,12 +10,16 @@ plugins {
 
 android {
     namespace = "com.example.local_legends"
-    compileSdk = flutter.compileSdkVersion
+    // 37: needed by flutter_local_notifications (plan D4). Only changes which
+    // Android APIs the code can use; the phones it runs on stay the same.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
+        // Needed by flutter_local_notifications (plan D4).
+        isCoreLibraryDesugaringEnabled = true
     }
 
     kotlin {
@@ -46,4 +50,9 @@ android {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // Needed by flutter_local_notifications (plan D4).
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

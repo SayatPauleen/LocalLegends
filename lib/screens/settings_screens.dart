@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../providers/notification_provider.dart';
 import '../providers/settings_provider.dart';
 import '../theme/app_theme.dart';
 
@@ -11,9 +12,21 @@ import '../theme/app_theme.dart';
 class PreferencesScreen extends StatelessWidget {
   const PreferencesScreen({super.key});
 
+  /// Saves a notification switch; turning one on asks for permission
+  /// first if needed (browsers only show the prompt after a tap).
+  static Future<void> _turn(BuildContext context, bool on, Future<void> Function(bool) save) async {
+    await save(on);
+    if (!on || !context.mounted) return;
+    final notifications = context.read<NotificationProvider?>();
+    if (notifications != null && notifications.allowed != true) {
+      await notifications.requestPermission();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.watch<SettingsProvider>();
+    final notifications = context.watch<NotificationProvider?>();
     final ready = s.isLoaded;
     return Scaffold(
       appBar: AppBar(title: const Text('Preferences'), backgroundColor: Colors.transparent),
@@ -23,17 +36,29 @@ class PreferencesScreen extends StatelessWidget {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Daily mission reminders'),
-            subtitle: const Text('A nudge when new daily missions are ready'),
+            subtitle: const Text('A nudge at 9 AM when new daily missions are ready'),
             value: s.missionReminders,
-            onChanged: ready ? s.setMissionReminders : null,
+            onChanged: ready ? (v) => _turn(context, v, s.setMissionReminders) : null,
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Hidden gems nearby'),
-            subtitle: const Text('Tell me when I’m close to a featured place'),
+            subtitle: const Text('Tell me when I’m close to a place, while the app is open'),
             value: s.nearbyAlerts,
-            onChanged: ready ? s.setNearbyAlerts : null,
+            onChanged: ready ? (v) => _turn(context, v, s.setNearbyAlerts) : null,
           ),
+          if (notifications?.allowed == false && (s.missionReminders || s.nearbyAlerts))
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.notifications_off_outlined, color: AppColors.terracotta),
+              title: const Text('Notifications are blocked'),
+              subtitle: const Text(
+                  'Allow them to get reminders. If nothing happens, turn them on in your phone or browser settings.'),
+              trailing: TextButton(
+                onPressed: notifications!.requestPermission,
+                child: const Text('Allow'),
+              ),
+            ),
           const SizedBox(height: 12),
           Text('Discovery radius: ${s.radiusKm.round()} km',
               style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.ink)),
