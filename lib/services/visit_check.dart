@@ -50,8 +50,11 @@ String visitCheckMessage(VisitCheck check) {
 
 /// The result of "I visited": the check, and the points if it passed.
 class VisitResult {
-  const VisitResult(this.check, [this.rewards = const []]);
+  const VisitResult(this.check, [this.rewards = const [], this.confirmedNewPlace = false]);
 
   final VisitCheck check;
   final List<MissionReward> rewards;
+
+  /// True when this check-in confirmed a place another user suggested (F-11).
+  final bool confirmedNewPlace;
 }

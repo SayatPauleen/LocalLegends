@@ -15,6 +15,7 @@ import '../theme/app_theme.dart';
 import '../widgets/place_tile.dart';
 import '../widgets/places_map.dart';
 import '../widgets/offline_banner.dart';
+import 'suggest_place_screen.dart';
 import '../utils/tags.dart';
 import 'package:flutter/scheduler.dart';
 
@@ -356,6 +357,32 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                   distanceKm: user == null ? null : r.km,
                                 ),
                               ),
+                          // F-11: a place that isn't in the app yet.
+                          const SizedBox(height: 6),
+                          Text(
+                            ranked.isEmpty && _query.trim().isNotEmpty
+                                ? 'Not here? You can add it.'
+                                : 'Know a hidden gem that isn\'t here?',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: AppColors.muted),
+                          ),
+                          const SizedBox(height: 8),
+                          OutlinedButton.icon(
+                            key: const ValueKey('suggest_place'),
+                            onPressed: () => SuggestPlaceScreen.open(
+                              context,
+                              initialName: ranked.isEmpty ? _query : '',
+                            ),
+                            icon: const Icon(Icons.add_location_alt_outlined, size: 18),
+                            label: Text(ranked.isEmpty && _query.trim().isNotEmpty
+                                ? 'Suggest "${_query.trim()}"'
+                                : 'Suggest a place'),
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(double.infinity, 46),
+                              foregroundColor: AppColors.terracotta,
+                              side: BorderSide(color: AppColors.terracotta),
+                            ),
+                          ),
                         ],
                       ),
                     );

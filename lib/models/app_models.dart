@@ -11,6 +11,9 @@ class Place {
     required this.blurb,
     required this.lat,
     required this.lng,
+    this.suggestedBy,
+    this.suggestedAt,
+    this.confirmedBy = const [],
   });
 
   final String id;
@@ -21,7 +24,44 @@ class Place {
   final String blurb;
   final double lat;
   final double lng;
+
+  /// Uid of the user who suggested this place (F-11), or null for the
+  /// places the team added.
+  final String? suggestedBy;
+  final DateTime? suggestedAt;
+
+  /// Uids of other users who checked in at this suggested place.
+  final List<String> confirmedBy;
+
+  /// How many other users must check in before a suggested place stops
+  /// being "New".
+  static const confirmationsNeeded = 2;
+
+  bool get isSuggested => suggestedBy != null;
+
+  /// A suggested place that not enough people have confirmed yet.
+  bool get isNew => isSuggested && confirmedBy.length < confirmationsNeeded;
+
+  Place withConfirmation(String uid) => Place(
+        id: id,
+        name: name,
+        category: category,
+        distanceKm: distanceKm,
+        storyCount: storyCount,
+        blurb: blurb,
+        lat: lat,
+        lng: lng,
+        suggestedBy: suggestedBy,
+        suggestedAt: suggestedAt,
+        confirmedBy: confirmedBy.contains(uid) ? confirmedBy : [...confirmedBy, uid],
+      );
 }
+
+/// Ids of suggested places start with this, so a story about one is never
+/// taken for a story about a removed sample place.
+const suggestedPlaceIdPrefix = 'sug_';
+
+bool isSuggestedPlaceId(String? id) => id != null && id.startsWith(suggestedPlaceIdPrefix);
 enum MissionPeriod { daily, weekly }
 
 /// A daily or weekly mission that earns points (revision 2).
