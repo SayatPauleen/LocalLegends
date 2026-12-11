@@ -112,6 +112,8 @@ ThemeData buildAppTheme([Brightness brightness = Brightness.light]) {
   return ThemeData(
     useMaterial3: true,
     brightness: brightness,
+    // Poppins, as in the Figma wireframe. Bundled in assets/fonts (OFL).
+    fontFamily: 'Poppins',
     colorScheme: scheme,
     scaffoldBackgroundColor: p.cream,
     appBarTheme: AppBarTheme(backgroundColor: p.cream, foregroundColor: p.ink),
@@ -130,9 +132,13 @@ ThemeData buildAppTheme([Brightness brightness = Brightness.light]) {
         minimumSize: const Size.fromHeight(52),
         backgroundColor: p.terracotta,
         foregroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        // Pill-shaped, as the buttons in the Figma wireframe.
+        shape: const StadiumBorder(),
         textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
       ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(shape: const StadiumBorder()),
     ),
   );
 }

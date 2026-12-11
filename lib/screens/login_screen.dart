@@ -64,17 +64,18 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    // Heading and line from the Figma Login frame.
                     Text(
-                      'LocalLegends',
+                      'Welcome back.',
                       style: TextStyle(
-                        fontSize: 32,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.terracotta,
+                        fontSize: 28,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.ink,
                       ),
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Log in with your username or email to find the hidden gems in your neighborhood.',
+                      'Your next great local story is waiting.',
                       style: TextStyle(color: AppColors.muted, fontSize: 15),
                     ),
                     const SizedBox(height: 28),
