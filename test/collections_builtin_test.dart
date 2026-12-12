@@ -17,14 +17,13 @@ void main() {
     expect(builtIn.map((c) => c.title), [
       'Minor Basilica of the Immaculate Conception',
       'Batangas Provincial Capitol',
-      'Plaza Mabini',
       'Batangas Port',
+      'Batangas City downtown',
     ]);
     for (final c in builtIn) {
       expect(c.id, startsWith(builtInCollectionPrefix));
       final years = c.timeline.map((e) => e.year).toList();
       expect(years, [...years]..sort(), reason: c.title);
-      expect(c.timeline.where((e) => e.hasPhoto), isNotEmpty, reason: c.title);
     }
   });
 
@@ -46,17 +45,47 @@ void main() {
     await Future<void>.delayed(Duration.zero);
 
     await c.addCollectionPhoto(
-      collectionId: '${builtInCollectionPrefix}plaza_mabini',
+      collectionId: '${builtInCollectionPrefix}port',
       year: 1999,
-      caption: 'Family picture by the fountain.',
+      caption: 'Waiting for the boat to Mindoro.',
       photoId: 'ph1',
     );
 
-    final plaza = c.collectionById('${builtInCollectionPrefix}plaza_mabini')!;
-    expect(plaza.title, 'Plaza Mabini');
-    expect(plaza.timeline.map((e) => e.year), [1915, 1951, 1993, 1999, 2012, 2025]);
+    final port = c.collectionById('${builtInCollectionPrefix}port')!;
+    expect(port.title, 'Batangas Port');
+    expect(port.timeline.map((e) => e.year), [1956, 1999, 2005, 2008, 2024]);
     // Merged into the built-in card, not shown as a second collection.
-    expect(c.collections.where((x) => x.id == plaza.id), hasLength(1));
+    expect(c.collections.where((x) => x.id == port.id), hasLength(1));
+  });
+
+  test('undated built-in years show a word instead of a year', () {
+    final downtown = builtIn.firstWhere((c) => c.title == 'Batangas City downtown');
+    expect(downtown.timeline.map((e) => e.yearText),
+        ['1909', '1969', 'For decades', 'Later', '2020']);
+    expect(downtown.rangeText, '1909–2020');
+  });
+
+  test('old test collections saved in Firestore are hidden', () async {
+    final store = MemoryActivityStore()
+      ..collections = [
+        for (final title in ['Alangilan town plaza', 'Batangas City downtown', 'Plaza Mabini'])
+          TransformationCollection(
+            id: title,
+            title: title,
+            kind: CollectionKind.town,
+            timeline: const [TimelineEntry(year: 2000, caption: 'x')],
+          ),
+      ];
+    final c = ContentProvider(store: store);
+    c.attachUser('u1', 'Pauleen');
+    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(Duration.zero);
+
+    final community =
+        c.collections.where((x) => !x.id.startsWith(builtInCollectionPrefix)).map((x) => x.title);
+    expect(community, ['Plaza Mabini']);
+    // The built-in downtown is still there.
+    expect(c.collections.where((x) => x.title == 'Batangas City downtown'), hasLength(1));
   });
 
   testWidgets('the collection page shows the photo credits', (tester) async {

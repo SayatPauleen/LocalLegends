@@ -151,6 +151,7 @@ class TimelineEntry {
     this.photoId,
     this.asset,
     this.credit,
+    this.label,
   });
 
   final int year;
@@ -168,6 +169,13 @@ class TimelineEntry {
 
   /// Where a bundled photo comes from, shown under it.
   final String? credit;
+
+  /// Shown instead of the year when the exact year isn't known (built-in
+  /// entries only), e.g. "For decades". [year] still sets the order.
+  final String? label;
+
+  /// The year, or [label] when there is one.
+  String get yearText => label ?? '$year';
 
   bool get hasPhoto => photoId != null || asset != null;
 }
@@ -195,6 +203,11 @@ class TransformationCollection {
 
   int get fromYear => timeline.first.year;
   int get toYear => timeline.last.year;
+
+  /// "1998–2024", or the labels of undated first/last entries.
+  String get rangeText => timeline.length == 1
+      ? timeline.first.yearText
+      : '${timeline.first.yearText}–${timeline.last.yearText}';
 }
 
 /// A story the user started but did not post. Can be continued or discarded.

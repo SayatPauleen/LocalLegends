@@ -259,8 +259,17 @@ class ContentProvider extends ChangeNotifier {
                 )
               : c,
         for (final c in _collections)
-          if (!c.id.startsWith(builtInCollectionPrefix)) c,
+          if (!c.id.startsWith(builtInCollectionPrefix) &&
+              !hiddenCollectionTitles.contains(c.title.trim().toLowerCase()))
+            c,
       ];
+
+  /// Old test collections still saved in Firestore, hidden in the app
+  /// (lower case). "Batangas City downtown" is now a built-in collection.
+  static const hiddenCollectionTitles = {
+    'alangilan town plaza',
+    'batangas city downtown',
+  };
 
   /// Years users added to the built-in collections, by collection id.
   Map<String, List<TimelineEntry>> _builtInEntries = const {};

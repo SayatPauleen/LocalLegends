@@ -67,8 +67,8 @@ class CollectionDetailScreen extends StatelessWidget {
               Expanded(
                 child: Text(
                   c.timeline.length == 1
-                      ? '1 era · ${c.fromYear}'
-                      : '${c.timeline.length} eras · ${c.fromYear}–${c.toYear}',
+                      ? '1 era · ${c.rangeText}'
+                      : '${c.timeline.length} eras · ${c.rangeText}',
                   style: TextStyle(fontSize: 12, color: AppColors.muted),
                 ),
               ),
@@ -150,7 +150,7 @@ class _EraTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${entry.year}',
+                    entry.yearText,
                     style: TextStyle(
                       fontWeight: FontWeight.w800,
                       fontSize: 16,

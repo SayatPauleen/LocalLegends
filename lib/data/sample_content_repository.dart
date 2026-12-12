@@ -259,38 +259,6 @@ class SampleContentRepository {
           ],
         ),
         TransformationCollection(
-          id: '${builtInCollectionPrefix}plaza_mabini',
-          title: 'Plaza Mabini',
-          kind: CollectionKind.city,
-          placeId: 'p11',
-          timeline: [
-            TimelineEntry(
-              year: 1915,
-              caption: 'Plaza Mabini is inaugurated on July 25.',
-            ),
-            TimelineEntry(
-              year: 1951,
-              caption: 'The modern plaza is built, with a bust of Apolinario Mabini at its center.',
-            ),
-            TimelineEntry(
-              year: 1993,
-              caption: 'Renovated with Philippine Tourism Authority funds. '
-                  'The two old fountains run again.',
-            ),
-            TimelineEntry(
-              year: 2012,
-              caption: 'Palms, lamp posts and a fountain lead to the Mabini monument.',
-              asset: 'assets/collections/plaza_mabini_2012.jpg',
-            ),
-            TimelineEntry(
-              year: 2025,
-              caption: 'Repaved in wide curves of yellow and grey, '
-                  'with a steel pavilion beside the monument.',
-              asset: 'assets/collections/plaza_mabini_recent.jpg',
-            ),
-          ],
-        ),
-        TransformationCollection(
           id: '${builtInCollectionPrefix}port',
           title: 'Batangas Port',
           kind: CollectionKind.city,
@@ -314,6 +282,39 @@ class SampleContentRepository {
                   'with room for 8,000 passengers.',
               asset: 'assets/collections/port_today.jpg',
               credit: 'Philippine Ship Spotters\' Society (PSSS Aerials)',
+            ),
+          ],
+        ),
+        TransformationCollection(
+          id: '${builtInCollectionPrefix}downtown',
+          title: 'Batangas City downtown',
+          kind: CollectionKind.city,
+          placeId: 'p1',
+          timeline: [
+            TimelineEntry(
+              year: 1909,
+              caption: 'The Municipal Hall opens on June 19, at the heart of the town.',
+            ),
+            TimelineEntry(
+              year: 1969,
+              caption: 'Batangas becomes a city on July 23.',
+            ),
+            TimelineEntry(
+              year: 1970,
+              label: 'For decades',
+              caption: 'The Lumang Palengke (old public market) is the center of '
+                  'downtown trade. It is still open today.',
+            ),
+            TimelineEntry(
+              year: 2014,
+              label: 'Later',
+              caption: 'Bay City Mall on D. Silang Street and the New Batangas City '
+                  'Public Market in Cuta, along Pastor Road, become shopping stops '
+                  'for the whole city.',
+            ),
+            TimelineEntry(
+              year: 2020,
+              caption: 'The city council takes up a proposal to renovate Bay City Mall.',
             ),
           ],
         ),

@@ -179,7 +179,7 @@ class _CollectionCardState extends State<_CollectionCard> {
                 ],
               ),
               Text(
-                '${c.timeline.length} eras · ${c.fromYear}–${c.toYear}',
+                '${c.timeline.length} eras · ${c.rangeText}',
                 style: TextStyle(fontSize: 12, color: AppColors.muted),
               ),
               // A slider needs at least 2 years (a new collection may have 1).
@@ -189,13 +189,13 @@ class _CollectionCardState extends State<_CollectionCard> {
                   min: 0,
                   max: (c.timeline.length - 1).toDouble(),
                   divisions: c.timeline.length - 1,
-                  label: '${now.year}',
+                  label: now.yearText,
                   activeColor: AppColors.terracotta,
                   inactiveColor: AppColors.border,
                   onChanged: (v) => setState(() => _era = v.round()),
                 ),
               Text(
-                '${now.year}: ${now.caption}',
+                '${now.yearText}: ${now.caption}',
                 style: TextStyle(height: 1.4, color: AppColors.ink),
               ),
               Align(
@@ -229,7 +229,7 @@ class _PhotoBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final year = entry.year;
+    final year = entry.yearText;
     final emptyBox = Container(
       color: highlight ? AppColors.tealTint : AppColors.cream,
       child: Column(
