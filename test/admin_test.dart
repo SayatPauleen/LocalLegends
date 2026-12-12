@@ -7,9 +7,11 @@ import 'package:local_legends/data/activity_store.dart';
 import 'package:local_legends/data/admin_store.dart';
 import 'package:local_legends/data/sample_content_repository.dart';
 import 'package:local_legends/models/admin_models.dart';
+import 'package:local_legends/models/app_models.dart';
 import 'package:local_legends/models/dashboard_models.dart';
 import 'package:local_legends/providers/admin_provider.dart';
 import 'package:local_legends/providers/content_provider.dart';
+import 'package:local_legends/screens/admin_manage_screen.dart';
 import 'package:local_legends/screens/admin_screen.dart';
 import 'package:local_legends/screens/story_detail_screen.dart';
 import 'package:local_legends/services/photo_service.dart';
@@ -366,5 +368,102 @@ void main() {
     expect(store.reports.values.single.reason, ReportReason.spam);
     expect(store.reports.values.single.targetOwner, 'u1');
     expect(find.text('Thanks. An admin will look at it.'), findsOneWidget);
+  });
+  test('a mission an admin adds shows for users and counts their check-ins', () async {
+    final u1 = await loggedIn('u1');
+    final a = await admin();
+    await a.saveConfig(
+      u1.config.copyWith(customMissions: const [
+        CustomMission(
+          id: 'c_1',
+          title: 'Visit two cultural places',
+          detail: 'Any two',
+          points: 30,
+          period: MissionPeriod.daily,
+          task: MissionTask.checkInCultural,
+          goal: 2,
+        ),
+      ]),
+      what: 'missions',
+    );
+    await settle();
+    expect(u1.missions.last.title, 'Visit two cultural places');
+    final before = u1.points;
+
+    final cultural = u1.places.where((p) => p.category == GemCategory.cultural).take(2).toList();
+    await u1.checkIn(cultural[0]);
+    expect(u1.missions.last.done, 1);
+    final rewards = await u1.checkIn(cultural[1]);
+    expect(u1.missions.last.isComplete, isTrue);
+    expect(rewards.map((r) => r.title), contains('Visit two cultural places'));
+    expect(u1.points - before, greaterThanOrEqualTo(30));
+
+    // Deleting it takes it off the list.
+    await a.saveConfig(u1.config.copyWith(customMissions: const []), what: 'missions');
+    await settle();
+    expect(u1.missions.where((m) => m.id == 'c_1'), isEmpty);
+  });
+
+  test('an admin edits or deletes published collection photos and collections', () async {
+    final u1 = await loggedIn('u1');
+    await u1.addCollectionPhoto(collectionId: builtInId, year: 1995, caption: 'Back then', photoId: 'ph1');
+    await u1.addCollectionPhoto(
+        newTitle: 'Our street', newKind: CollectionKind.values.first, year: 2001, caption: 'x', photoId: 'ph2');
+    final a = await admin();
+    for (final e in [...a.pendingEntries]) {
+      await a.approveEntry(e);
+    }
+    final adminView = await loggedIn('admin1');
+    final built = adminView.collectionById(builtInId)!;
+    final added = built.timeline.singleWhere((e) => e.year == 1995);
+
+    await a.editEntry(built, added, year: 1996, caption: 'Fixed caption');
+    var u2 = await loggedIn('u2');
+    expect(u2.collectionById(builtInId)!.timeline.singleWhere((e) => e.id == added.id).caption,
+        'Fixed caption');
+
+    await a.deleteEntry(built, added);
+    u2 = await loggedIn('u2');
+    expect(u2.collectionById(builtInId)!.timeline.where((e) => e.id == added.id), isEmpty);
+    expect(u2.collectionById(builtInId), isNotNull); // the built-in years stay
+
+    final ours = adminView.collections.singleWhere((c) => c.title == 'Our street');
+    await a.renameCollection(ours, 'Rizal Avenue');
+    u2 = await loggedIn('u2');
+    expect(u2.collectionById(ours.id)!.title, 'Rizal Avenue');
+    await a.deleteCollection(ours);
+    u2 = await loggedIn('u2');
+    expect(u2.collectionById(ours.id), isNull);
+    expect(adminStore.logEntries.first.action, 'Deleted collection');
+  });
+
+  testWidgets('Manage > Missions adds a mission', (tester) async {
+    final (_, _) = await pumpAdmin(tester);
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Manage'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Missions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add mission'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Title'), 'Share two stories');
+    await tester.enterText(find.widgetWithText(TextField, 'Description'), 'About any places');
+    await tester.tap(find.text('Save'));
+    await tester.runAsync(settle);
+    await tester.pumpAndSettle();
+    expect(adminStore.savedConfig.customMissions.single.title, 'Share two stories');
+    expect(find.text('Share two stories'), findsOneWidget);
+  });
+
+  testWidgets('Manage > Collections lists collections', (tester) async {
+    await pumpAdmin(tester);
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Manage'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Collections'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AdminCollectionsScreen), findsOneWidget);
+    await tester.tap(find.byType(ListTile).first);
+    await tester.pumpAndSettle();
+    expect(find.byType(AdminCollectionScreen), findsOneWidget);
+    expect(find.textContaining('built-in collection'), findsOneWidget);
   });
 }

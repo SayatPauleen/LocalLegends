@@ -245,7 +245,13 @@ service cloud.firestore {
         && request.resource.data.title is string
         && request.resource.data.title.size() >= 1
         && request.resource.data.title.size() <= 80;
-      // An admin removes a new collection whose only photo was rejected.
+      // An admin renames it (Admin > Manage > Collections).
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title'])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 1
+        && request.resource.data.title.size() <= 80;
+      // An admin deletes it (or a new one whose only photo was rejected).
       allow delete: if isAdmin();
 
       match /entries/{entryId} {
@@ -259,7 +265,15 @@ service cloud.firestore {
           && (resource.data.status == 'approved'
               || resource.data.uploadedBy == request.auth.uid
               || isAdmin());
-        allow update: if adminApproves();
+        // An admin approves it, or fixes its year and caption.
+        allow update: if adminApproves()
+          || (isAdmin()
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['year', 'caption'])
+              && request.resource.data.year is int
+              && request.resource.data.year >= 1800
+              && request.resource.data.year <= 2100
+              && request.resource.data.caption is string
+              && request.resource.data.caption.size() <= 200);
         allow delete: if isAdmin();
         allow create: if canPost()
           && request.resource.data.status == 'pending'

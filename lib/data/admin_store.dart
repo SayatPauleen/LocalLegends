@@ -108,6 +108,19 @@ abstract class AdminStore {
   Future<void> approveEntry(PendingEntry e, {required String adminUid});
   Future<void> rejectEntry(PendingEntry e, {required String adminUid, String why = 'Rejected'});
 
+  // Published collections (Admin > Manage > Collections).
+  Future<void> deleteEntry(String collectionId, String collectionTitle, TimelineEntry entry,
+      {required String adminUid});
+  Future<void> editEntry(String collectionId, String collectionTitle, TimelineEntry entry,
+      {required int year, required String caption, required String adminUid});
+  Future<void> renameCollection(String collectionId, String oldTitle, String title,
+      {required String adminUid});
+
+  /// Deletes every photo users added to the collection, with their entries.
+  /// A collection a user started is deleted too; a built-in one stays with
+  /// the years that are in the code.
+  Future<void> deleteCollection(String collectionId, String title, {required String adminUid});
+
   Future<List<Place>> suggestionsToReview();
   Future<void> approveSuggestion(Place place, {required String adminUid});
   Future<void> rejectSuggestion(Place place, {required String adminUid, String why = 'Rejected'});
@@ -267,6 +280,60 @@ class FirestoreAdminStore implements AdminStore {
     if (photo != null) batch.delete(_db.collection('photos').doc(photo));
     if (e.newCollection) batch.delete(_db.collection('collections').doc(e.collectionId));
     _log(batch, adminUid, '$why collection photo', e.collectionTitle, '${e.entry.year}');
+    await batch.commit();
+  }
+
+  @override
+  Future<void> deleteEntry(String collectionId, String collectionTitle, TimelineEntry entry,
+          {required String adminUid}) =>
+      rejectEntry(
+        PendingEntry(collectionId: collectionId, collectionTitle: collectionTitle, entry: entry),
+        adminUid: adminUid,
+        why: 'Deleted',
+      );
+
+  @override
+  Future<void> editEntry(String collectionId, String collectionTitle, TimelineEntry entry,
+      {required int year, required String caption, required String adminUid}) async {
+    final batch = _db.batch();
+    batch.update(_entries(collectionId).doc(entry.id), {'year': year, 'caption': caption});
+    _log(batch, adminUid, 'Edited collection photo', collectionTitle, '$year');
+    await batch.commit();
+  }
+
+  @override
+  Future<void> renameCollection(String collectionId, String oldTitle, String title,
+      {required String adminUid}) async {
+    final batch = _db.batch();
+    batch.update(_db.collection('collections').doc(collectionId), {'title': title});
+    _log(batch, adminUid, 'Renamed collection', title, 'was "$oldTitle"');
+    await batch.commit();
+  }
+
+  @override
+  Future<void> deleteCollection(String collectionId, String title,
+      {required String adminUid}) async {
+    final entries = await _entries(collectionId).get();
+    var batch = _db.batch();
+    var writes = 0;
+    Future<void> add(void Function(WriteBatch b) write) async {
+      write(batch);
+      if (++writes == 450) {
+        await batch.commit();
+        batch = _db.batch();
+        writes = 0;
+      }
+    }
+
+    for (final d in entries.docs) {
+      final photo = d.data()['photoId'];
+      if (photo is String) await add((b) => b.delete(_db.collection('photos').doc(photo)));
+      await add((b) => b.delete(d.reference));
+    }
+    final builtIn = collectionId.startsWith(builtInCollectionPrefix);
+    if (!builtIn) batch.delete(_db.collection('collections').doc(collectionId));
+    _log(batch, adminUid, builtIn ? 'Removed added photos from collection' : 'Deleted collection',
+        title, '${entries.docs.length} photo(s)');
     await batch.commit();
   }
 
@@ -575,6 +642,18 @@ Map<String, dynamic> appConfigToMap(AppConfig c) => {
           for (final clue in c.clues!)
             {'clue': clue.clue, 'placeId': clue.placeId, 'radiusKm': clue.radiusKm},
         ],
+      'customMissions': [
+        for (final m in c.customMissions)
+          {
+            'id': m.id,
+            'title': m.title,
+            'detail': m.detail,
+            'points': m.points,
+            'period': m.period.name,
+            'task': m.task.name,
+            'goal': m.goal,
+          },
+      ],
     };
 
 /// Keeps everything in memory, on top of a [MemoryActivityStore]. Used by
@@ -643,6 +722,55 @@ class MemoryAdminStore implements AdminStore {
     activity.reviewEntry(e.collectionId, e.entry.id!, approve: false);
     if (e.newCollection) activity.collections.removeWhere((c) => c.id == e.collectionId);
     _log(adminUid, '$why collection photo', e.collectionTitle);
+  }
+
+  @override
+  Future<void> deleteEntry(String collectionId, String collectionTitle, TimelineEntry entry,
+      {required String adminUid}) async {
+    activity.reviewEntry(collectionId, entry.id!, approve: false);
+    _log(adminUid, 'Deleted collection photo', collectionTitle);
+  }
+
+  @override
+  Future<void> editEntry(String collectionId, String collectionTitle, TimelineEntry entry,
+      {required int year, required String caption, required String adminUid}) async {
+    TimelineEntry change(TimelineEntry e) => e.id != entry.id
+        ? e
+        : TimelineEntry(
+            year: year,
+            caption: caption,
+            id: e.id,
+            photoId: e.photoId,
+            uploadedBy: e.uploadedBy,
+            pendingReview: e.pendingReview);
+    final built = activity.builtInEntries[collectionId];
+    if (built != null) activity.builtInEntries[collectionId] = built.map(change).toList();
+    final i = activity.collections.indexWhere((c) => c.id == collectionId);
+    if (i >= 0) {
+      final c = activity.collections[i];
+      activity.collections[i] = TransformationCollection(
+          id: c.id, title: c.title, kind: c.kind, placeId: c.placeId, timeline: c.timeline.map(change).toList());
+    }
+    _log(adminUid, 'Edited collection photo', collectionTitle);
+  }
+
+  @override
+  Future<void> renameCollection(String collectionId, String oldTitle, String title,
+      {required String adminUid}) async {
+    final i = activity.collections.indexWhere((c) => c.id == collectionId);
+    if (i >= 0) {
+      final c = activity.collections[i];
+      activity.collections[i] = TransformationCollection(
+          id: c.id, title: title, kind: c.kind, placeId: c.placeId, timeline: c.timeline);
+    }
+    _log(adminUid, 'Renamed collection', title);
+  }
+
+  @override
+  Future<void> deleteCollection(String collectionId, String title, {required String adminUid}) async {
+    activity.builtInEntries.remove(collectionId);
+    activity.collections.removeWhere((c) => c.id == collectionId);
+    _log(adminUid, 'Deleted collection', title);
   }
 
   @override

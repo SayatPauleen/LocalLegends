@@ -10,6 +10,7 @@ import '../providers/admin_provider.dart';
 import '../providers/content_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/admin_widgets.dart';
+import '../widgets/stored_photo.dart';
 import 'story_detail_screen.dart';
 
 /// Admin > Manage: what admins can change without a new version of the
@@ -34,8 +35,9 @@ class AdminManage extends StatelessWidget {
         tile(Icons.place_outlined, 'Places', 'Edit, add or remove the official places',
             const AdminPlacesScreen()),
         tile(Icons.search, 'Mystery clues', 'The clues of the Mystery Mission', const AdminCluesScreen()),
-        tile(Icons.flag_outlined, 'Missions', 'Titles, descriptions and points',
-            const AdminMissionsScreen()),
+        tile(Icons.flag_outlined, 'Missions', 'Change or add missions', const AdminMissionsScreen()),
+        tile(Icons.photo_library_outlined, 'Collections', 'Edit or delete published collection photos',
+            const AdminCollectionsScreen()),
         tile(Icons.campaign_outlined, 'Announcements',
             active == 0 ? 'Show a message on everyone\'s Home' : '$active showing on Home now',
             const AdminAnnouncementsScreen()),
@@ -310,34 +312,45 @@ class AdminMissionsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final content = context.watch<ContentProvider>();
     final config = content.config;
+    final added = {for (final c in config.customMissions) c.id: c};
+    String period(Mission m) => m.period == MissionPeriod.daily ? 'Daily' : 'Weekly';
     return Scaffold(
       appBar: AppBar(title: const Text('Missions')),
+      floatingActionButton: FloatingActionButton.extended(
+        icon: const Icon(Icons.add),
+        label: const Text('Add mission'),
+        onPressed: () => _editAdded(context, null),
+      ),
       body: ListView(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.fromLTRB(0, 8, 0, 96),
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
             child: Text(
-              'Change the words and points of a mission. What each mission asks users to do '
-              'stays the same.',
+              'Change the words and points of a mission, or add your own. A mission you add counts '
+              'one thing the app already tracks, like check-ins or stories.',
               style: TextStyle(color: AppColors.muted, height: 1.4),
             ),
           ),
           for (final m in content.missionDefinitions)
             ListTile(
               title: Text(m.title),
-              subtitle: Text(
-                '${m.period == MissionPeriod.daily ? 'Daily' : 'Weekly'} · ${m.points} pts'
-                '${config.missions.containsKey(m.id) ? ' · changed' : ''}',
-              ),
+              subtitle: Text([
+                period(m),
+                '${m.points} pts',
+                if (added[m.id] case final c?) '${c.task.label}${c.goal > 1 ? ' ×${c.goal}' : ''}',
+                if (added.containsKey(m.id)) 'added'
+                else if (config.missions.containsKey(m.id)) 'changed',
+              ].join(' · ')),
               trailing: Icon(Icons.edit_outlined, color: AppColors.muted),
-              onTap: () => _edit(context, m),
+              onTap: () => added.containsKey(m.id) ? _editAdded(context, added[m.id]) : _edit(context, m),
             ),
         ],
       ),
     );
   }
 
+  /// A mission from the code: only its words and points change.
   Future<void> _edit(BuildContext context, Mission m) async {
     final content = context.read<ContentProvider>();
     final admin = context.read<AdminProvider>();
@@ -345,12 +358,134 @@ class AdminMissionsScreen extends StatelessWidget {
     final title = TextEditingController(text: m.title);
     final detail = TextEditingController(text: m.detail);
     final points = TextEditingController(text: '${m.points}');
+    final result = await _missionDialog(
+      context,
+      heading: 'Edit mission',
+      title: title,
+      detail: detail,
+      points: points,
+      extraAction: 'Use original',
+    );
+    if (result == null || !context.mounted) return;
+    final missions = {...content.config.missions};
+    if (result == 'extra') {
+      missions.remove(m.id);
+    } else {
+      missions[m.id] = MissionOverride(
+        title: title.text.trim(),
+        detail: detail.text.trim(),
+        points: int.parse(points.text),
+      );
+    }
+    await adminAct(
+      context,
+      () => admin.saveConfig(content.config.copyWith(missions: missions),
+          what: 'mission "${original.title}"'),
+      result == 'extra' ? 'Mission back to the original.' : 'Mission saved.',
+    );
+  }
+
+  /// Adds a mission, or edits or deletes one an admin added.
+  Future<void> _editAdded(BuildContext context, CustomMission? old) async {
+    final content = context.read<ContentProvider>();
+    final admin = context.read<AdminProvider>();
+    final title = TextEditingController(text: old?.title);
+    final detail = TextEditingController(text: old?.detail);
+    final points = TextEditingController(text: '${old?.points ?? 20}');
+    final goal = TextEditingController(text: '${old?.goal ?? 1}');
+    var task = old?.task ?? MissionTask.checkInAny;
+    var period = old?.period ?? MissionPeriod.daily;
+    final result = await _missionDialog(
+      context,
+      heading: old == null ? 'Add mission' : 'Edit mission',
+      title: title,
+      detail: detail,
+      points: points,
+      extraAction: old == null ? null : 'Delete',
+      extra: (setState) => [
+        DropdownButtonFormField<MissionTask>(
+          initialValue: task,
+          isExpanded: true,
+          decoration: const InputDecoration(labelText: 'What counts'),
+          items: [
+            for (final t in MissionTask.values) DropdownMenuItem(value: t, child: Text(t.label)),
+          ],
+          onChanged: (t) => setState(() => task = t ?? task),
+        ),
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(
+            child: DropdownButtonFormField<MissionPeriod>(
+              initialValue: period,
+              decoration: const InputDecoration(labelText: 'Every'),
+              items: const [
+                DropdownMenuItem(value: MissionPeriod.daily, child: Text('Day')),
+                DropdownMenuItem(value: MissionPeriod.weekly, child: Text('Week')),
+              ],
+              onChanged: (p) => setState(() => period = p ?? period),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: TextField(
+              controller: goal,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: const InputDecoration(labelText: 'Times (1 to 20)'),
+            ),
+          ),
+        ]),
+      ],
+      validate: () {
+        final g = int.tryParse(goal.text) ?? 0;
+        return g < 1 || g > 20 ? 'Times must be from 1 to 20.' : null;
+      },
+    );
+    if (result == null || !context.mounted) return;
+    final list = [...content.config.customMissions];
+    if (result == 'extra') {
+      list.removeWhere((c) => c.id == old!.id);
+    } else {
+      final mission = CustomMission(
+        id: old?.id ?? 'c_${DateTime.now().millisecondsSinceEpoch}',
+        title: title.text.trim(),
+        detail: detail.text.trim(),
+        points: int.parse(points.text),
+        period: period,
+        task: task,
+        goal: int.parse(goal.text),
+      );
+      final i = list.indexWhere((c) => c.id == mission.id);
+      i >= 0 ? list[i] = mission : list.add(mission);
+    }
+    final name = old?.title ?? title.text.trim();
+    await adminAct(
+      context,
+      () => admin.saveConfig(content.config.copyWith(customMissions: list),
+          what: result == 'extra' ? 'missions (deleted "$name")' : 'mission "$name"'),
+      result == 'extra'
+          ? 'Mission deleted.'
+          : (old == null ? 'Mission added. Users see it now.' : 'Mission saved.'),
+    );
+  }
+
+  /// Returns 'save', 'extra' (the extra action), or null for Cancel.
+  Future<String?> _missionDialog(
+    BuildContext context, {
+    required String heading,
+    required TextEditingController title,
+    required TextEditingController detail,
+    required TextEditingController points,
+    String? extraAction,
+    List<Widget> Function(StateSetter setState)? extra,
+    String? Function()? validate,
+  }) {
     String? error;
-    final result = await showDialog<String>(
+    return showDialog<String>(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
-          title: const Text('Edit mission'),
+          title: Text(heading),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -369,6 +504,7 @@ class AdminMissionsScreen extends StatelessWidget {
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   decoration: const InputDecoration(labelText: 'Points (5 to 150)'),
                 ),
+                if (extra != null) ...[const SizedBox(height: 8), ...extra(setState)],
                 if (error != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
@@ -378,7 +514,14 @@ class AdminMissionsScreen extends StatelessWidget {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context, 'reset'), child: const Text('Use original')),
+            if (extraAction != null)
+              TextButton(
+                style: extraAction == 'Delete'
+                    ? TextButton.styleFrom(foregroundColor: AppColors.errorText)
+                    : null,
+                onPressed: () => Navigator.pop(context, 'extra'),
+                child: Text(extraAction),
+              ),
             TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
             TextButton(
               onPressed: () {
@@ -387,6 +530,8 @@ class AdminMissionsScreen extends StatelessWidget {
                   setState(() => error = 'Write a title and a description.');
                 } else if (p < 5 || p > 150) {
                   setState(() => error = 'Points must be from 5 to 150.');
+                } else if (validate?.call() case final e?) {
+                  setState(() => error = e);
                 } else {
                   Navigator.pop(context, 'save');
                 }
@@ -397,23 +542,257 @@ class AdminMissionsScreen extends StatelessWidget {
         ),
       ),
     );
-    if (result == null || !context.mounted) return;
-    final missions = {...content.config.missions};
-    if (result == 'reset') {
-      missions.remove(m.id);
-    } else {
-      missions[m.id] = MissionOverride(
-        title: title.text.trim(),
-        detail: detail.text.trim(),
-        points: int.parse(points.text),
-      );
-    }
-    await adminAct(
-      context,
-      () => admin.saveConfig(AppConfig(missions: missions, clues: content.config.clues),
-          what: 'mission "${original.title}"'),
-      result == 'reset' ? 'Mission back to the original.' : 'Mission saved.',
+  }
+}
+
+// --------------------------------------------------------------- collections
+
+class AdminCollectionsScreen extends StatelessWidget {
+  const AdminCollectionsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final content = context.watch<ContentProvider>();
+    final collections = content.collections;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Collections')),
+      body: RefreshIndicator(
+        onRefresh: content.refresh,
+        child: collections.isEmpty
+            ? ListView(children: const [AdminEmpty('No collections yet.')])
+            : ListView.separated(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                itemCount: collections.length,
+                separatorBuilder: (_, _) => Divider(height: 1, color: AppColors.border),
+                itemBuilder: (context, i) {
+                  final c = collections[i];
+                  final added = c.timeline.where((e) => e.id != null).length;
+                  return ListTile(
+                    title: Text(c.title),
+                    subtitle: Text([
+                      c.id.startsWith(builtInCollectionPrefix) ? 'Built in' : 'Started by a user',
+                      '${c.timeline.length} year(s)',
+                      '$added added by users',
+                    ].join(' · ')),
+                    trailing: Icon(Icons.chevron_right, color: AppColors.muted),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => AdminCollectionScreen(collectionId: c.id))),
+                  );
+                },
+              ),
+      ),
     );
+  }
+}
+
+/// One collection: rename or delete it, and edit or delete its photos.
+class AdminCollectionScreen extends StatelessWidget {
+  const AdminCollectionScreen({super.key, required this.collectionId});
+
+  final String collectionId;
+
+  @override
+  Widget build(BuildContext context) {
+    final content = context.watch<ContentProvider>();
+    final c = content.collectionById(collectionId);
+    if (c == null) {
+      return Scaffold(appBar: AppBar(), body: const AdminEmpty('This collection is gone.'));
+    }
+    final builtIn = c.id.startsWith(builtInCollectionPrefix);
+    final added = c.timeline.where((e) => e.id != null).length;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(c.title, overflow: TextOverflow.ellipsis),
+        actions: [
+          if (!builtIn)
+            IconButton(
+              tooltip: 'Rename',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () => _rename(context, c),
+            ),
+          if (!builtIn || added > 0)
+            IconButton(
+              tooltip: builtIn ? 'Remove all added photos' : 'Delete collection',
+              icon: Icon(Icons.delete_outline, color: AppColors.errorText),
+              onPressed: () => _delete(context, c, builtIn),
+            ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (builtIn)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(
+                'A built-in collection: its title and the years marked "In the app" come with '
+                'the app. You can edit or delete the photos users added.',
+                style: TextStyle(color: AppColors.muted, height: 1.4),
+              ),
+            ),
+          for (final e in c.timeline)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: AdminCard(
+                padding: EdgeInsets.zero,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (e.hasPhoto)
+                      SizedBox(
+                        height: 160,
+                        child: EntryPhoto(
+                          entry: e,
+                          placeholder: Container(color: AppColors.cream),
+                        ),
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(e.yearText,
+                              style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink)),
+                          Text(
+                            e.id == null
+                                ? 'In the app'
+                                : 'by ${context.read<AdminProvider>().nameOf(e.uploadedBy ?? '')}',
+                            style: TextStyle(fontSize: 12, color: AppColors.muted),
+                          ),
+                          if (e.caption.isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            Text(e.caption, style: TextStyle(color: AppColors.ink, height: 1.4)),
+                          ],
+                        ],
+                      ),
+                    ),
+                    if (e.id != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+                        child: AdminActions(children: [
+                          TextButton(onPressed: () => _editEntry(context, c, e), child: const Text('Edit')),
+                          AdminDangerButton(label: 'Delete', onPressed: () => _deleteEntry(context, c, e)),
+                        ]),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _rename(BuildContext context, TransformationCollection c) async {
+    final title = TextEditingController(text: c.title);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Rename collection'),
+        content: TextField(controller: title, maxLength: 80, decoration: const InputDecoration(labelText: 'Title')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Save')),
+        ],
+      ),
+    );
+    final text = title.text.trim();
+    if (ok != true || text.isEmpty || text == c.title || !context.mounted) return;
+    final content = context.read<ContentProvider>();
+    if (await adminAct(context, () => context.read<AdminProvider>().renameCollection(c, text),
+        'Collection renamed.')) {
+      await content.refresh();
+    }
+  }
+
+  Future<void> _delete(BuildContext context, TransformationCollection c, bool builtIn) async {
+    if (!await adminConfirm(
+      context,
+      builtIn ? 'Remove all added photos?' : 'Delete "${c.title}"?',
+      builtIn
+          ? 'Every photo users added to this collection is deleted for good. The years in the app stay.'
+          : 'The collection and all its photos are deleted for good.',
+      builtIn ? 'Remove' : 'Delete',
+    )) {
+      return;
+    }
+    if (!context.mounted) return;
+    final content = context.read<ContentProvider>();
+    final navigator = Navigator.of(context);
+    if (await adminAct(context, () => context.read<AdminProvider>().deleteCollection(c),
+        builtIn ? 'Added photos removed.' : 'Collection deleted.')) {
+      if (!builtIn) navigator.pop();
+      await content.refresh();
+    }
+  }
+
+  Future<void> _deleteEntry(BuildContext context, TransformationCollection c, TimelineEntry e) async {
+    if (!await adminConfirm(context, 'Delete this photo?',
+        'The ${e.yearText} photo and its caption are deleted for good.', 'Delete')) {
+      return;
+    }
+    if (!context.mounted) return;
+    final content = context.read<ContentProvider>();
+    if (await adminAct(context, () => context.read<AdminProvider>().deleteEntry(c, e), 'Photo deleted.')) {
+      await content.refresh();
+    }
+  }
+
+  Future<void> _editEntry(BuildContext context, TransformationCollection c, TimelineEntry e) async {
+    final year = TextEditingController(text: '${e.year}');
+    final caption = TextEditingController(text: e.caption);
+    String? error;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: const Text('Edit photo details'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: year,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: const InputDecoration(labelText: 'Year'),
+              ),
+              TextField(
+                controller: caption,
+                maxLength: 200,
+                maxLines: 3,
+                minLines: 1,
+                decoration: const InputDecoration(labelText: 'Caption'),
+              ),
+              if (error != null) Text(error!, style: TextStyle(color: AppColors.errorText)),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+            TextButton(
+              onPressed: () {
+                final y = int.tryParse(year.text) ?? 0;
+                if (y < 1800 || y > DateTime.now().year) {
+                  setState(() => error = 'Use a year from 1800 to now.');
+                } else {
+                  Navigator.pop(context, true);
+                }
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    final content = context.read<ContentProvider>();
+    if (await adminAct(
+        context,
+        () => context
+            .read<AdminProvider>()
+            .editEntry(c, e, year: int.parse(year.text), caption: caption.text.trim()),
+        'Photo details saved.')) {
+      await content.refresh();
+    }
   }
 }
 
@@ -471,7 +850,8 @@ class AdminCluesScreen extends StatelessWidget {
       context,
       () => context
           .read<AdminProvider>()
-          .saveConfig(AppConfig(missions: content.config.missions, clues: clues), what: 'Mystery clues'),
+          .saveConfig(content.config.copyWith(clues: clues, resetClues: clues == null),
+              what: 'Mystery clues'),
       done,
     );
   }

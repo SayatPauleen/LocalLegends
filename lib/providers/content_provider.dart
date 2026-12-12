@@ -318,6 +318,11 @@ class ContentProvider extends ChangeNotifier {
   /// The missions as in the code, with the words and points an admin
   /// changed. What each mission asks you to do stays the same.
   List<Mission> get missionDefinitions => [
+        ..._builtInMissions,
+        for (final c in _config.customMissions) c.asMission,
+      ];
+
+  List<Mission> get _builtInMissions => [
         for (final m in _repo.missions())
           if (_config.missions[m.id] case final o?)
             Mission(
@@ -491,7 +496,7 @@ class ContentProvider extends ChangeNotifier {
     await _loadCollections(); // show the new photo right away
 
     // Weekly mission w2 (U4).
-    final rewards = _progress('w2');
+    final rewards = [..._progress('w2'), ..._progressTask(MissionTask.addCollectionPhoto)];
     return _onlyNew(rewards, await _save());
   }
 
@@ -615,7 +620,9 @@ class ContentProvider extends ChangeNotifier {
     _communityStories = [saved, ..._communityStories];
     if (fromDraftId != null) _drafts.removeWhere((d) => d.id == fromDraftId);
     // Daily mission d2 asks for a story with at least one photo.
-    final rewards = photoIds.isEmpty ? <MissionReward>[] : _progress('d2');
+    final rewards = [if (photoIds.isNotEmpty) ..._progress('d2')];
+    rewards.addAll(_progressTask(MissionTask.shareStory));
+    if (photoIds.isNotEmpty) rewards.addAll(_progressTask(MissionTask.shareStoryWithPhoto));
     return _onlyNew(rewards, await _save());
   }
 
@@ -716,7 +723,7 @@ class ContentProvider extends ChangeNotifier {
     if (!_supported.remove(placeId)) {
       _supported.add(placeId);
       _supportedAt[placeId] = _clock();
-      rewards = _progress('d3');
+      rewards = [..._progress('d3'), ..._progressTask(MissionTask.supportPlace)];
     } else {
       _supportedAt.remove(placeId);
     }
@@ -915,6 +922,9 @@ class ContentProvider extends ChangeNotifier {
     final rewards = <MissionReward>[];
     if (place.category == GemCategory.streetFood) rewards.addAll(_progress('d1'));
     if (place.category == GemCategory.smallBusiness) rewards.addAll(_progress('w1'));
+    rewards
+      ..addAll(_progressTask(MissionTask.checkInFor(place.category)))
+      ..addAll(_progressTask(MissionTask.checkInAny));
     return _onlyNew(rewards, await _save());
   }
 
@@ -943,6 +953,12 @@ class ContentProvider extends ChangeNotifier {
       missionDefinitions.where((m) => m.period == MissionPeriod.weekly).length;
   int get dailyMissionsDone =>
       missions.where((m) => m.period == MissionPeriod.daily && m.isComplete).length;
+
+  /// Adds one step to every mission an admin added that counts [task].
+  List<MissionReward> _progressTask(MissionTask task) => [
+        for (final m in _config.customMissions)
+          if (m.task == task) ..._progress(m.id),
+      ];
 
   /// Adds one step to a mission. Awards its points when it reaches the goal.
   List<MissionReward> _progress(String missionId) {

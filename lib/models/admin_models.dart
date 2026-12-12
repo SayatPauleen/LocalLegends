@@ -1,3 +1,4 @@
+import 'app_models.dart';
 import 'dashboard_models.dart';
 
 /// What a report is about.
@@ -75,16 +76,81 @@ class MissionOverride {
   final int points;
 }
 
+/// What a mission an admin added counts: one of the things the app
+/// already tracks.
+enum MissionTask {
+  checkInStreetFood('Check in at a street food place'),
+  checkInSmallBusiness('Check in at a small business'),
+  checkInCultural('Check in at a cultural place'),
+  checkInAny('Check in at any place'),
+  shareStory('Share a story'),
+  shareStoryWithPhoto('Share a story with a photo'),
+  supportPlace('Support a place'),
+  addCollectionPhoto('Add a photo to a collection');
+
+  const MissionTask(this.label);
+  final String label;
+
+  /// The check-in task for a place of [category].
+  static MissionTask checkInFor(GemCategory category) => switch (category) {
+        GemCategory.streetFood => checkInStreetFood,
+        GemCategory.smallBusiness => checkInSmallBusiness,
+        GemCategory.cultural => checkInCultural,
+      };
+}
+
+/// A mission an admin added (Admin > Manage > Missions). Its id starts
+/// with "c_" so it never clashes with the missions in the code.
+class CustomMission {
+  const CustomMission({
+    required this.id,
+    required this.title,
+    required this.detail,
+    required this.points,
+    required this.period,
+    required this.task,
+    this.goal = 1,
+  });
+
+  final String id;
+  final String title;
+  final String detail;
+  final int points;
+  final MissionPeriod period;
+  final MissionTask task;
+
+  /// How many times [task] must be done in the day or week.
+  final int goal;
+
+  Mission get asMission =>
+      Mission(id: id, title: title, detail: detail, points: points, period: period, goal: goal);
+}
+
 /// App content admins can change without a new version of the app
 /// (`appConfig/content`). Empty means: use what's in the code.
 class AppConfig {
-  const AppConfig({this.missions = const {}, this.clues});
+  const AppConfig({this.missions = const {}, this.clues, this.customMissions = const []});
 
   /// Mission id -> new words and points.
   final Map<String, MissionOverride> missions;
 
   /// The Mystery Mission clues, or null to use the ones in the code.
   final List<MissionClue>? clues;
+
+  /// Missions admins added, after the ones in the code.
+  final List<CustomMission> customMissions;
+
+  AppConfig copyWith({
+    Map<String, MissionOverride>? missions,
+    List<MissionClue>? clues,
+    bool resetClues = false,
+    List<CustomMission>? customMissions,
+  }) =>
+      AppConfig(
+        missions: missions ?? this.missions,
+        clues: resetClues ? null : (clues ?? this.clues),
+        customMissions: customMissions ?? this.customMissions,
+      );
 
   static const empty = AppConfig();
 }

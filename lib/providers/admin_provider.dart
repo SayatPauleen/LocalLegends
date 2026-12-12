@@ -283,6 +283,21 @@ class AdminProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ------------------------------------------------------------- collections
+
+  Future<void> deleteEntry(TransformationCollection c, TimelineEntry e) =>
+      _store.deleteEntry(c.id, c.title, e, adminUid: _admin);
+
+  Future<void> editEntry(TransformationCollection c, TimelineEntry e,
+          {required int year, required String caption}) =>
+      _store.editEntry(c.id, c.title, e, year: year, caption: caption, adminUid: _admin);
+
+  Future<void> renameCollection(TransformationCollection c, String title) =>
+      _store.renameCollection(c.id, c.title, title, adminUid: _admin);
+
+  Future<void> deleteCollection(TransformationCollection c) =>
+      _store.deleteCollection(c.id, c.title, adminUid: _admin);
+
   // ------------------------------------------------------------------ places
 
   Future<void> savePlace(Place place, {required bool isNew}) =>

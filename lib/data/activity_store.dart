@@ -802,7 +802,25 @@ AppConfig appConfigFromMap(Map<String, dynamic>? m) {
     ];
     if (clues.isEmpty) clues = null;
   }
-  return AppConfig(missions: missions, clues: clues);
+  final custom = <CustomMission>[];
+  final rawCustom = m['customMissions'];
+  if (rawCustom is List) {
+    for (final c in rawCustom) {
+      if (c is! Map || c['id'] is! String || c['title'] is! String || c['points'] is! num) continue;
+      final task = MissionTask.values.where((t) => t.name == c['task']).firstOrNull;
+      if (task == null) continue;
+      custom.add(CustomMission(
+        id: c['id'] as String,
+        title: c['title'] as String,
+        detail: c['detail'] as String? ?? '',
+        points: (c['points'] as num).toInt(),
+        period: c['period'] == 'weekly' ? MissionPeriod.weekly : MissionPeriod.daily,
+        task: task,
+        goal: (c['goal'] as num?)?.toInt().clamp(1, 20) ?? 1,
+      ));
+    }
+  }
+  return AppConfig(missions: missions, clues: clues, customMissions: custom);
 }
 
 Announcement announcementFromMap(String id, Map<String, dynamic> m) => Announcement(

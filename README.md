@@ -88,11 +88,11 @@ Admins log in like everyone else, but get the admin app instead of the user app.
 - **Overview:** what waits for review, open reports, users, published stories, suspended accounts.
 - **Review:** every new story, collection photo and suggested place is hidden from other users until an admin approves it. The person who posted it sees it marked **In review**. Approving a post also approves its photos; rejecting deletes them. A suggested place can also be made an **official place** at once.
 - **Reports:** users report a story, collection photo or suggested place (flag button). Each user can report a thing once. The admin removes it, keeps it, or suspends whoever posted it.
-- **Manage:** edit, add or remove official places; change the Mystery clues; change the words and points of missions; post announcements to everyone's Home; delete stories; the activity log.
+- **Manage:** edit, add or remove official places; change the Mystery clues; change the words and points of missions, or add new ones (each counts check-ins, stories, supports or collection photos); edit or delete published collection photos, rename or delete collections; post announcements to everyone's Home; delete stories; the activity log.
 - **Users:** every account. A **suspended** user can still browse but can't post stories, photos, places or collections.
 - **Activity log** (top bar menu): who approved, removed or changed what, and when. It is written together with each change and can't be edited or deleted.
 
-The security rules enforce all of this, so a changed app can't get around it (checked with 111 rule tests in the Firestore emulator).
+The security rules enforce all of this, so a changed app can't get around it (checked with 119 rule tests in the Firestore emulator).
 
 To make someone an admin (only in the Firebase console, never from the app):
 
