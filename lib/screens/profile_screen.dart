@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/app_models.dart';
+import '../providers/admin_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/content_provider.dart';
 import '../services/photo_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/badge_grid.dart';
+import '../widgets/change_password_dialog.dart';
 import '../widgets/edit_profile_dialog.dart';
 import '../widgets/place_tile.dart';
 import '../widgets/story_card.dart';
@@ -16,7 +18,7 @@ import 'support_tracker_screen.dart';
 import 'write_story_screen.dart';
 
 /// Profile tab: who you are, your stories, drafts, supported places,
-/// and Settings (Preferences, Privacy, Terms and Conditions, Log out).
+/// and Settings (Preferences, Privacy, Change password, Terms and Conditions, Log out).
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
@@ -161,6 +163,13 @@ class ProfileScreen extends StatelessWidget {
               style: TextStyle(fontSize: 12, letterSpacing: 0.8, color: AppColors.muted),
             ),
             const SizedBox(height: 4),
+            // Only admins see this, while they look at the app as a user.
+            if (context.watch<AdminProvider?>()?.isAdmin ?? false)
+              _SettingsTile(
+                icon: Icons.admin_panel_settings_outlined,
+                label: 'Back to admin',
+                onTap: context.read<AdminProvider>().backToAdmin,
+              ),
             _SettingsTile(
               icon: Icons.volunteer_activism_outlined,
               label: 'Support tracker',
@@ -175,6 +184,11 @@ class ProfileScreen extends StatelessWidget {
               icon: Icons.shield_outlined,
               label: 'Privacy',
               onTap: () => _open(context, const PrivacyScreen()),
+            ),
+            _SettingsTile(
+              icon: Icons.lock_outline,
+              label: 'Change password',
+              onTap: () => showChangePasswordDialog(context),
             ),
             _SettingsTile(
               icon: Icons.description_outlined,

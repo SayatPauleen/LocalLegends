@@ -126,7 +126,8 @@ class _CollectionCardState extends State<_CollectionCard> {
     final c = widget.collection;
     // The list can change (samples -> Firestore), so keep _era in range.
     if (_era >= c.timeline.length) _era = c.timeline.length - 1;
-    final then = c.timeline.first;
+    // "Then" is the oldest year that has a photo (or the oldest year).
+    final then = c.timeline.firstWhere((e) => e.hasPhoto, orElse: () => c.timeline.first);
     final now = c.timeline[_era];
 
     // Tapping the card (outside the slider and button) opens its page.
@@ -148,16 +149,11 @@ class _CollectionCardState extends State<_CollectionCard> {
               Row(
                 children: [
                   Expanded(
-                    child: _PhotoBox(label: 'Then', year: then.year, photoId: then.photoId),
+                    child: _PhotoBox(label: 'Then', entry: then),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: _PhotoBox(
-                      label: 'Era',
-                      year: now.year,
-                      photoId: now.photoId,
-                      highlight: true,
-                    ),
+                    child: _PhotoBox(label: 'Era', entry: now, highlight: true),
                   ),
                 ],
               ),
@@ -183,7 +179,7 @@ class _CollectionCardState extends State<_CollectionCard> {
                 ],
               ),
               Text(
-                '${c.timeline.length} eras · ${c.fromYear}–${c.toYear}',
+                '${c.timeline.length} eras · ${c.rangeText}',
                 style: TextStyle(fontSize: 12, color: AppColors.muted),
               ),
               // A slider needs at least 2 years (a new collection may have 1).
@@ -193,13 +189,13 @@ class _CollectionCardState extends State<_CollectionCard> {
                   min: 0,
                   max: (c.timeline.length - 1).toDouble(),
                   divisions: c.timeline.length - 1,
-                  label: '${now.year}',
+                  label: now.yearText,
                   activeColor: AppColors.terracotta,
                   inactiveColor: AppColors.border,
                   onChanged: (v) => setState(() => _era = v.round()),
                 ),
               Text(
-                '${now.year}: ${now.caption}',
+                '${now.yearText}: ${now.caption}',
                 style: TextStyle(height: 1.4, color: AppColors.ink),
               ),
               Align(
@@ -223,18 +219,17 @@ class _CollectionCardState extends State<_CollectionCard> {
 class _PhotoBox extends StatelessWidget {
   const _PhotoBox({
     required this.label,
-    required this.year,
-    this.photoId,
+    required this.entry,
     this.highlight = false,
   });
 
   final String label;
-  final int year;
-  final String? photoId;
+  final TimelineEntry entry;
   final bool highlight;
 
   @override
   Widget build(BuildContext context) {
+    final year = entry.yearText;
     final emptyBox = Container(
       color: highlight ? AppColors.tealTint : AppColors.cream,
       child: Column(
@@ -251,14 +246,14 @@ class _PhotoBox extends StatelessWidget {
       borderRadius: BorderRadius.circular(12),
       child: SizedBox(
         height: 110,
-        child: photoId == null
+        child: !entry.hasPhoto
             // No photo yet: same look as before.
             ? emptyBox
             // Photo: show it with the label on top.
             : Stack(
                 fit: StackFit.expand,
                 children: [
-                  StoredPhoto(photoId: photoId, placeholder: emptyBox),
+                  EntryPhoto(entry: entry, placeholder: emptyBox),
                   Positioned(
                     left: 6,
                     bottom: 6,

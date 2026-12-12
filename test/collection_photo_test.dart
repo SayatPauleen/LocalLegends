@@ -29,9 +29,12 @@ void main() {
     now = DateTime(2026, 12, 10, 10); // a Thursday
   });
 
-  test('collections load from the store instead of the samples', () async {
+  test('the built-in collections come first, then the ones from the store', () async {
     final c = await loggedIn();
-    expect(c.collections.map((x) => x.id), ['c1']);
+    final ids = c.collections.map((x) => x.id).toList();
+    expect(ids.last, 'c1');
+    expect(ids.where((id) => !id.startsWith(builtInCollectionPrefix)), ['c1']);
+    expect(ids.first, startsWith(builtInCollectionPrefix));
     expect(c.collectionById('c1')!.timeline.single.year, 1998);
     expect(c.collectionById('nope'), isNull);
   });

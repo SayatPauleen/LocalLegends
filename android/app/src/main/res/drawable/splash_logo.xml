@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The splash logo: a 76dp rounded tile with a white location pin,
+     the same as the logo in lib/screens/splash_screen.dart. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="76dp"
+    android:height="76dp"
+    android:viewportWidth="76"
+    android:viewportHeight="76">
+    <path
+        android:fillColor="@color/splash_logo"
+        android:pathData="M22,0H54A22,22 0,0 1,76 22V54A22,22 0,0 1,54 76H22A22,22 0,0 1,0 54V22A22,22 0,0 1,22 0Z" />
+    <group
+        android:translateX="21"
+        android:translateY="21"
+        android:scaleX="1.4167"
+        android:scaleY="1.4167">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M12,2C8.13,2 5,5.13 5,9c0,5.25 7,13 7,13s7,-7.75 7,-13c0,-3.87 -3.13,-7 -7,-7zM7,9c0,-2.76 2.24,-5 5,-5s5,2.24 5,5c0,2.88 -2.88,7.19 -5,9.88C9.92,16.21 7,11.85 7,9zM12,9m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0" />
+    </group>
+</vector>

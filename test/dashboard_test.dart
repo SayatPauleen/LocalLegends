@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:local_legends/data/activity_store.dart';
 import 'package:local_legends/data/sample_dashboard_repository.dart';
+import 'package:local_legends/models/admin_models.dart';
 import 'package:local_legends/providers/content_provider.dart';
 import 'package:local_legends/providers/location_provider.dart';
 import 'package:local_legends/providers/settings_provider.dart';
@@ -9,18 +10,21 @@ import 'package:local_legends/providers/tab_navigator.dart';
 import 'package:local_legends/screens/dashboard_screen.dart';
 import 'package:local_legends/theme/app_theme.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   late ContentProvider content;
   late TabNavigator nav;
+  late MemoryActivityStore store;
 
-  Future<void> pumpDashboard(WidgetTester tester) async {
+  Future<void> pumpDashboard(WidgetTester tester, {Set<String> suspended = const {}}) async {
     // Tall test screen so the whole feed is built.
     tester.view.physicalSize = const Size(1080, 5000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    content = ContentProvider(store: MemoryActivityStore());
+    store = MemoryActivityStore()..suspended.addAll(suspended);
+    content = ContentProvider(store: store);
     nav = TabNavigator();
     content.attachUser('u1', 'Pauleen');
 
@@ -43,6 +47,36 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('my new story shows "In review"; announcements can be closed', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await pumpDashboard(tester);
+    await tester.runAsync(() => content.publishStory(
+        place: content.placeById('p1')!, text: 'Rainy afternoon, steaming bowl of goto.'));
+    await tester.pumpAndSettle();
+    expect(find.text('In review'), findsOneWidget);
+
+    store.announcements.add(const [Announcement(id: 'a1', text: 'Festival this weekend!', active: true)]);
+    await tester.pumpAndSettle();
+    expect(find.text('Festival this weekend!'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close'));
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+    expect(find.text('Festival this weekend!'), findsNothing);
+    expect(
+        (await SharedPreferences.getInstance()).getStringList('dismissedAnnouncements'), ['a1']);
+  });
+
+  testWidgets('a suspended user sees why and cannot write a story', (tester) async {
+    await pumpDashboard(tester, suspended: {'u1'});
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+    expect(find.text(ContentProvider.suspendedMessage), findsOneWidget);
+    await expectLater(
+      content.publishStory(place: content.placeById('p1')!, text: 'spam'),
+      throwsArgumentError,
+    );
+  });
 
   testWidgets('greets the user and shows points and stats', (tester) async {
     await pumpDashboard(tester);

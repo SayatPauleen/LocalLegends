@@ -75,9 +75,9 @@ void main() {
     await tester.pump();
     expect(find.textContaining('Offline: showing saved data'), findsOneWidget);
 
-    // Only a Town collection exists, so the City filter is empty.
-    await tester.tap(find.text('City'));
+    // Only Town and the built-in City collections exist, so Business is empty.
+    await tester.tap(find.text('Business'));
     await tester.pump();
-    expect(find.text('No city collections yet. Start one with a photo.'), findsOneWidget);
+    expect(find.text('No business collections yet. Start one with a photo.'), findsOneWidget);
   });
 }

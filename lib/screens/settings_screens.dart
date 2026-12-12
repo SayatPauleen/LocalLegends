@@ -151,7 +151,7 @@ class PrivacyScreen extends StatelessWidget {
 }
 
 /// When the Terms and the Privacy policy last changed. Update it with them.
-const legalUpdated = 'December 11, 2026';
+const legalUpdated = 'December 12, 2026';
 
 /// Terms and Conditions (Profile > Settings).
 class TermsScreen extends StatelessWidget {
@@ -243,6 +243,14 @@ class PrivacyPolicyScreen extends StatelessWidget {
           'You can turn location off at any time in your phone\'s settings; the '
           'app still works, but distances are estimates and location missions cannot be '
           'completed.',
+    ),
+    (
+      'Review and reports',
+      'New stories, collection photos and suggested places are checked by a LocalLegends '
+          'admin before other users can see them; until then only you and the admins can. '
+          'Users can report a story, photo or place. Admins see the report, who posted it and '
+          'who reported it, and can remove the post or suspend an account that breaks the '
+          'Terms. Admin actions are recorded in a log.',
     ),
     (
       'Settings on your phone',

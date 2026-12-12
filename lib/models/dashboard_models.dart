@@ -49,6 +49,7 @@ class Story {
     this.photoIds = const [],
     this.tags = const [],
     this.onSite = false,
+    this.pendingReview = false,
   });
 
   final String id;
@@ -77,6 +78,10 @@ class Story {
   /// True when the author posted it at the place (Privacy > Attach
   /// location, plan D4). Only this yes/no is saved, never a position.
   final bool onSite;
+
+  /// True while an admin hasn't approved the story. Only its author (and
+  /// admins) see it until then.
+  final bool pendingReview;
 }
 
 /// A Mystery Mission clue (F-07). [placeId] is the place the clue points

@@ -14,6 +14,8 @@ import '../widgets/reward_dialog.dart';
 import '../widgets/story_card.dart';
 import 'story_detail_screen.dart';
 import 'write_story_screen.dart';
+import '../models/admin_models.dart';
+import '../widgets/review_widgets.dart';
 
 /// Shop / place page: details, Support (favorite), Check in, Write a Story,
 /// and every story about this place.
@@ -38,12 +40,18 @@ class PlaceDetailScreen extends StatelessWidget {
       await location.start();
       if (!context.mounted) return;
     }
-    final result = await content.visitPlace(place, userLocation: location.userLocation);
+    final latest = content.placeById(place.id) ?? place;
+    final result = await content.visitPlace(latest, userLocation: location.userLocation);
     if (!context.mounted) return;
 
     if (result.check == VisitCheck.ok) {
+      if (result.confirmedNewPlace) {
+        showMessage(context, 'Checked in. Thanks for confirming ${place.name} is real!');
+      }
       if (result.rewards.isEmpty) {
-        showMessage(context, 'Checked in at ${place.name}. Thanks for visiting!');
+        if (!result.confirmedNewPlace) {
+          showMessage(context, 'Checked in at ${place.name}. Thanks for visiting!');
+        }
       } else {
         await showRewards(context, result.rewards);
       }
@@ -70,12 +78,31 @@ class PlaceDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final content = context.watch<ContentProvider>();
+    // The latest copy, so a new confirmation shows at once.
+    final place = content.placeById(this.place.id) ?? this.place;
     final supported = content.isSupported(place.id);
     final checkedIn = content.checkedInToday(place.id);
     final stories = content.storiesForPlace(place);
 
     return Scaffold(
-      appBar: AppBar(title: Text(place.name, overflow: TextOverflow.ellipsis)),
+      appBar: AppBar(
+        title: Text(place.name, overflow: TextOverflow.ellipsis),
+        actions: [
+          // A place someone else suggested can be reported.
+          if (place.suggestedBy != null && place.suggestedBy != content.uid && !place.pendingReview)
+            IconButton(
+              tooltip: 'Report place',
+              icon: const Icon(Icons.flag_outlined),
+              onPressed: () => showReportDialog(
+                context,
+                kind: ReportKind.place,
+                targetId: place.id,
+                what: 'place',
+                targetOwner: place.suggestedBy,
+              ),
+            ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
@@ -98,6 +125,10 @@ class PlaceDetailScreen extends StatelessWidget {
             '${liveDistanceKm(place, context.watch<LocationProvider>().userLocation).toStringAsFixed(1)} km away',
             style: TextStyle(color: AppColors.muted),
           ),
+          if (place.isNew) ...[
+            const SizedBox(height: 12),
+            _NewPlaceNote(place: place, yours: place.suggestedBy == content.uid),
+          ],
           const SizedBox(height: 12),
           Text(place.blurb, style: TextStyle(height: 1.4, color: AppColors.ink)),
           const SizedBox(height: 16),
@@ -185,6 +216,45 @@ class PlaceDetailScreen extends StatelessWidget {
                   onTap: () => StoryDetailScreen.open(context, s, fromPlacePage: true),
                 ),
               ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Says that a user suggested this place and how many visitors confirmed it.
+class _NewPlaceNote extends StatelessWidget {
+  const _NewPlaceNote({required this.place, required this.yours});
+
+  final Place place;
+  final bool yours;
+
+  @override
+  Widget build(BuildContext context) {
+    final n = place.confirmedBy.length;
+    final need = Place.confirmationsNeeded;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.tealTint,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.fiber_new_outlined, color: AppColors.teal),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              place.pendingReview
+                  ? 'You suggested this place. An admin checks it before others can see it.'
+                  : yours
+                  ? 'You suggested this place. Confirmed by $n of $need visitors so far.'
+                  : 'A member suggested this place. Confirmed by $n of $need visitors. '
+                      'Tap "I visited" when you are there to confirm it.',
+              style: TextStyle(fontSize: 13, height: 1.4, color: AppColors.ink),
+            ),
+          ),
         ],
       ),
     );

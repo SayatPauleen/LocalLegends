@@ -4,14 +4,33 @@ import '../models/app_models.dart';
 import '../theme/app_theme.dart';
 import 'reward_dialog.dart';
 
-const badgeIcons = <String, IconData>{
-  'story': Icons.auto_stories_outlined,
-  'food': Icons.ramen_dining_outlined,
-  'support': Icons.volunteer_activism_outlined,
-  'mystery': Icons.explore_outlined,
-  'history': Icons.history_edu_outlined,
-  'legend': Icons.workspace_premium_outlined,
+/// The icons a badge can have, with the name the admin sees when picking
+/// one. "Miscellaneous" is for a badge none of the others fit.
+const badgeIconChoices = <String, (IconData, String)>{
+  'story': (Icons.auto_stories_outlined, 'Storyteller (book)'),
+  'food': (Icons.ramen_dining_outlined, 'Street food (bowl)'),
+  'coffee': (Icons.local_cafe_outlined, 'Café (cup)'),
+  'bakery': (Icons.bakery_dining_outlined, 'Bakery (bread)'),
+  'shop': (Icons.storefront_outlined, 'Small business (shop)'),
+  'support': (Icons.volunteer_activism_outlined, 'Supporter (heart in hand)'),
+  'mystery': (Icons.explore_outlined, 'Explorer (compass)'),
+  'history': (Icons.history_edu_outlined, 'Historian (scroll)'),
+  'church': (Icons.church_outlined, 'Heritage (church)'),
+  'museum': (Icons.museum_outlined, 'Culture (museum)'),
+  'camera': (Icons.photo_camera_outlined, 'Photographer (camera)'),
+  'map': (Icons.map_outlined, 'Traveler (map)'),
+  'walk': (Icons.directions_walk, 'Wanderer (walking)'),
+  'pin': (Icons.place_outlined, 'Check-ins (pin)'),
+  'people': (Icons.groups_outlined, 'Community (people)'),
+  'festival': (Icons.celebration_outlined, 'Festival (confetti)'),
+  'star': (Icons.star_outline, 'Star'),
+  'trophy': (Icons.emoji_events_outlined, 'Champion (trophy)'),
+  'legend': (Icons.workspace_premium_outlined, 'Legend (medal)'),
+  'misc': (Icons.category_outlined, 'Miscellaneous'),
 };
+
+/// Icon for a badge's [key]; unknown keys get the Miscellaneous one.
+IconData badgeIconFor(String key) => (badgeIconChoices[key] ?? badgeIconChoices['misc']!).$1;
 
 /// "Badges · X of 6" and a 3-column grid, used on Missions and Profile.
 /// Badges not earned yet show a lock. Tapping a badge says how to earn it.
@@ -77,7 +96,7 @@ class _BadgeTile extends StatelessWidget {
             radius: 22,
             backgroundColor: on ? AppColors.cream : AppColors.locked,
             child: Icon(
-              on ? (badgeIcons[badge.icon] ?? Icons.star_outline) : Icons.lock_outline,
+              on ? badgeIconFor(badge.icon) : Icons.lock_outline,
               color: on ? AppColors.terracotta : AppColors.muted,
             ),
           ),

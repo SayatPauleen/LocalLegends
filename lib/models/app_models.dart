@@ -11,6 +11,10 @@ class Place {
     required this.blurb,
     required this.lat,
     required this.lng,
+    this.suggestedBy,
+    this.suggestedAt,
+    this.confirmedBy = const [],
+    this.pendingReview = false,
   });
 
   final String id;
@@ -21,7 +25,49 @@ class Place {
   final String blurb;
   final double lat;
   final double lng;
+
+  /// Uid of the user who suggested this place (F-11), or null for the
+  /// places the team added.
+  final String? suggestedBy;
+  final DateTime? suggestedAt;
+
+  /// True while an admin hasn't approved this suggested place yet. Until
+  /// then only the user who suggested it (and admins) can see it.
+  final bool pendingReview;
+
+  /// Uids of other users who checked in at this suggested place.
+  final List<String> confirmedBy;
+
+  /// How many other users must check in before a suggested place stops
+  /// being "New".
+  static const confirmationsNeeded = 2;
+
+  bool get isSuggested => suggestedBy != null;
+
+  /// A suggested place that not enough people have confirmed yet.
+  bool get isNew => isSuggested && confirmedBy.length < confirmationsNeeded;
+
+  Place withConfirmation(String uid) => Place(
+        id: id,
+        name: name,
+        category: category,
+        distanceKm: distanceKm,
+        storyCount: storyCount,
+        blurb: blurb,
+        lat: lat,
+        lng: lng,
+        suggestedBy: suggestedBy,
+        suggestedAt: suggestedAt,
+        confirmedBy: confirmedBy.contains(uid) ? confirmedBy : [...confirmedBy, uid],
+        pendingReview: pendingReview,
+      );
 }
+
+/// Ids of suggested places start with this, so a story about one is never
+/// taken for a story about a removed sample place.
+const suggestedPlaceIdPrefix = 'sug_';
+
+bool isSuggestedPlaceId(String? id) => id != null && id.startsWith(suggestedPlaceIdPrefix);
 enum MissionPeriod { daily, weekly }
 
 /// A daily or weekly mission that earns points (revision 2).
@@ -56,6 +102,32 @@ enum BadgeRule {
   mysteriesSolved,
   culturalCheckIns,
   points,
+  smallBusinessCheckIns,
+  allCheckIns;
+
+  /// What it counts, for the admin's badge editor.
+  String get label => switch (this) {
+        storiesShared => 'Stories shared',
+        streetFoodCheckIns => 'Street food check-ins',
+        placesSupported => 'Places supported',
+        mysteriesSolved => 'Mystery Missions solved',
+        culturalCheckIns => 'Cultural place check-ins',
+        points => 'Points',
+        smallBusinessCheckIns => 'Small business check-ins',
+        allCheckIns => 'Check-ins at any place',
+      };
+
+  /// A "how to earn it" text, e.g. "Share 3 stories".
+  String howTo(int n) => switch (this) {
+        storiesShared => n == 1 ? 'Share your first story' : 'Share $n stories',
+        streetFoodCheckIns => 'Check in at $n street food places',
+        placesSupported => 'Support $n places',
+        mysteriesSolved => n == 1 ? 'Solve a Mystery Mission' : 'Solve $n Mystery Missions',
+        culturalCheckIns => 'Check in at $n cultural places',
+        points => 'Earn $n points',
+        smallBusinessCheckIns => 'Check in at $n small businesses',
+        allCheckIns => 'Check in at $n places',
+      };
 }
 
 /// Named MissionBadge because Flutter already has a Badge widget.
@@ -109,17 +181,48 @@ class TimelineEntry {
     required this.caption,
     this.id,
     this.photoId,
+    this.asset,
+    this.credit,
+    this.label,
+    this.uploadedBy,
+    this.pendingReview = false,
   });
 
   final int year;
   final String caption;
 
-  /// The entry's Firestore id (null for sample data).
+  /// Who added this year (null for built-in entries).
+  final String? uploadedBy;
+
+  /// True while an admin hasn't approved it. Only the uploader (and
+  /// admins) see it until then.
+  final bool pendingReview;
+
+  /// The entry's Firestore id (null for built-in entries).
   final String? id;
 
   /// Id of the photo in `photos/{photoId}` (null = no photo yet).
   final String? photoId;
+
+  /// A photo bundled with the app (built-in collections), e.g.
+  /// `assets/collections/capitol_1914.jpg`.
+  final String? asset;
+
+  /// Where a bundled photo comes from, shown under it.
+  final String? credit;
+
+  /// Shown instead of the year when the exact year isn't known (built-in
+  /// entries only), e.g. "For decades". [year] still sets the order.
+  final String? label;
+
+  /// The year, or [label] when there is one.
+  String get yearText => label ?? '$year';
+
+  bool get hasPhoto => photoId != null || asset != null;
 }
+
+/// Ids of the collections that come with the app start with this.
+const builtInCollectionPrefix = 'bc_';
 
 /// Historical transformation of a business, town or city.
 class TransformationCollection {
@@ -141,6 +244,11 @@ class TransformationCollection {
 
   int get fromYear => timeline.first.year;
   int get toYear => timeline.last.year;
+
+  /// "1998–2024", or the labels of undated first/last entries.
+  String get rangeText => timeline.length == 1
+      ? timeline.first.yearText
+      : '${timeline.first.yearText}–${timeline.last.yearText}';
 }
 
 /// A story the user started but did not post. Can be continued or discarded.

@@ -537,13 +537,20 @@ void main() {
     expect(c.points, 0);
   });
 
-  test('another user sees my story but not my points', () async {
+  test('another user sees my story once approved, never my points', () async {
     final me = await loggedIn();
     await me.publishStory(place: me.places.first, text: 'Shared with everyone');
     await me.toggleSupport('p2');
 
-    final friend = await loggedIn(uid: 'u2');
+    // Waiting for an admin: only I see it, marked in review.
+    expect(me.feedStories.first.pendingReview, isTrue);
+    var friend = await loggedIn(uid: 'u2');
+    expect(friend.feedStories.where((s) => s.excerpt == 'Shared with everyone'), isEmpty);
+
+    store.approveStory(store.allStories.first.id);
+    friend = await loggedIn(uid: 'u2');
     expect(friend.feedStories.first.excerpt, 'Shared with everyone');
+    expect(friend.feedStories.first.pendingReview, isFalse);
     expect(friend.myStories, isEmpty);
     expect(friend.isSupported('p2'), isFalse);
   });
