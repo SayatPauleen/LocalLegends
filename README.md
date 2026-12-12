@@ -92,7 +92,7 @@ Admins log in like everyone else, but get the admin app instead of the user app.
 - **Users:** every account. A **suspended** user can still browse but can't post stories, photos, places or collections.
 - **Activity log** (top bar menu): who approved, removed or changed what, and when. It is written together with each change and can't be edited or deleted.
 
-The security rules enforce all of this, so a changed app can't get around it (checked with 119 rule tests in the Firestore emulator).
+The security rules enforce all of this, so a changed app can't get around it.
 
 To make someone an admin (only in the Firebase console, never from the app):
 
