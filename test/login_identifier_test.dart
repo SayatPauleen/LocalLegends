@@ -7,21 +7,21 @@ void main() {
   group('AuthService.looksLikeEmail', () {
     test('emails', () {
       expect(AuthService.looksLikeEmail('juan@mail.com'), isTrue);
-      expect(AuthService.looksLikeEmail('  testlegend@locallegends.test '), isTrue);
+      expect(AuthService.looksLikeEmail('  maria@example.com '), isTrue);
     });
     test('usernames, with or without a leading @', () {
-      expect(AuthService.looksLikeEmail('testlegend'), isFalse);
-      expect(AuthService.looksLikeEmail('@testlegend'), isFalse);
+      expect(AuthService.looksLikeEmail('mariasantos'), isFalse);
+      expect(AuthService.looksLikeEmail('@mariasantos'), isFalse);
     });
   });
 
   group('Validators.usernameOrEmail', () {
     test('accepts a username', () {
-      expect(Validators.usernameOrEmail('testlegend'), isNull);
-      expect(Validators.usernameOrEmail('@TestLegend'), isNull);
+      expect(Validators.usernameOrEmail('mariasantos'), isNull);
+      expect(Validators.usernameOrEmail('@MariaSantos'), isNull);
     });
     test('accepts an email', () {
-      expect(Validators.usernameOrEmail('testlegend@locallegends.test'), isNull);
+      expect(Validators.usernameOrEmail('maria@example.com'), isNull);
     });
     test('rejects empty, a bad email, and a bad username', () {
       expect(Validators.usernameOrEmail(''), 'Enter your username or email.');

@@ -22,14 +22,14 @@ void main() {
       expect(Validators.username('juan.explores'), isNotNull);
       expect(Validators.username('juan explores'), isNotNull);
     });
-    test('the test account testlegend / legend123 passes the sign-up rules', () {
-      expect(Validators.username('testlegend'), isNull);
-      expect(Validators.password('legend123'), isNull);
+    test('a typical username and password pass the sign-up rules', () {
+      expect(Validators.username('mariasantos'), isNull);
+      expect(Validators.password('example123'), isNull);
     });
   });
 
   test('normalizeUsername trims, drops @, lower-cases', () {
-    expect(AuthService.normalizeUsername('  @Test_Legend '), 'test_legend');
+    expect(AuthService.normalizeUsername('  @Maria_Santos '), 'maria_santos');
   });
 
   Widget wrap(Widget child) => MaterialApp(theme: buildAppTheme(), home: child);
