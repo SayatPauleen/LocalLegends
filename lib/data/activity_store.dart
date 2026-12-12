@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/dashboard_models.dart';
 import '../models/app_models.dart';
+import '../models/admin_models.dart';
 import 'sample_content_repository.dart' show distanceFromCenterKm, cityCenterLat, cityCenterLng;
 
 /// Where a user's activity (points, supported places, mission progress,
@@ -27,8 +28,9 @@ abstract class ActivityStore {
     Map<String, int> completions = const {},
   });
 
-  /// Newest community stories first.
-  Future<List<Story>> loadStories();
+  /// Newest community stories first: the approved ones, plus [uid]'s own
+  /// stories still waiting for review (admin interface).
+  Future<List<Story>> loadStories({String? uid});
 
   /// Saves a new story and returns it with its real id.
   Future<Story> publishStory(Story story);
@@ -70,8 +72,9 @@ abstract class ActivityStore {
   Future<PublicProfile?> loadPublicProfile(String uid);
 
   /// All Neighborhood Transformation collections with their entries,
-  /// oldest year first. Collections with no entries are skipped.
-  Future<List<TransformationCollection>> loadCollections();
+  /// oldest year first: approved entries, plus [uid]'s own still waiting
+  /// for review. Collections with no entries to show are skipped.
+  Future<List<TransformationCollection>> loadCollections({String? uid});
 
   /// Starts a new collection with no entries yet and returns its id.
   Future<String> createCollection({
@@ -84,7 +87,20 @@ abstract class ActivityStore {
   /// The years users added to collection [collectionId], oldest first.
   /// Used for the built-in collections, which have no document of their
   /// own in `collections`.
-  Future<List<TimelineEntry>> loadEntries(String collectionId);
+  Future<List<TimelineEntry>> loadEntries(String collectionId, {String? uid});
+
+  /// True when an admin suspended [uid]: they can browse but not post.
+  Future<bool> isSuspended(String uid);
+
+  /// What admins changed in the app content (missions, clues), live.
+  Stream<AppConfig> watchConfig();
+
+  /// Announcements that are on, newest first, live.
+  Stream<List<Announcement>> watchAnnouncements();
+
+  /// Saves a user's report. Throws [AlreadyReportedException] if this user
+  /// already reported it.
+  Future<void> submitReport(Report report);
 
   /// Adds one year (then or now photo) to a collection.
   Future<TimelineEntry> addCollectionEntry({
@@ -177,14 +193,22 @@ class FirestoreActivityStore implements ActivityStore {
     });
   }
 
+  /// Two queries, because the rules only let a user list approved stories
+  /// and their own. Sorted here: ordering in the query would need a
+  /// composite index.
   @override
-  Future<List<Story>> loadStories() async {
-    final snap = await _db
-        .collection('stories')
-        .orderBy('createdAt', descending: true)
-        .limit(50)
-        .get();
-    return snap.docs.map((d) => storyFromMap(d.id, d.data())).toList();
+  Future<List<Story>> loadStories({String? uid}) async {
+    final col = _db.collection('stories');
+    final snaps = await Future.wait([
+      col.where('status', isEqualTo: 'approved').limit(300).get(),
+      if (uid != null) col.where('authorUid', isEqualTo: uid).limit(100).get(),
+    ]);
+    final byId = <String, Story>{
+      for (final snap in snaps)
+        for (final d in snap.docs) d.id: storyFromMap(d.id, d.data()),
+    };
+    return byId.values.toList()
+      ..sort((a, b) => (b.createdAt ?? DateTime(0)).compareTo(a.createdAt ?? DateTime(0)));
   }
 
   @override
@@ -192,8 +216,10 @@ class FirestoreActivityStore implements ActivityStore {
     final ref = await _db.collection('stories').add({
       ...storyToMap(story),
       'createdAt': FieldValue.serverTimestamp(),
+      // Others see it once an admin approves it (admin interface).
+      'status': 'pending',
     });
-    return copyStoryWithId(story, ref.id);
+    return copyStoryWithId(story, ref.id, pendingReview: true);
   }
 
   @override
@@ -291,29 +317,69 @@ class FirestoreActivityStore implements ActivityStore {
   }
 
   @override
-  Future<List<TransformationCollection>> loadCollections() async {
+  Future<List<TransformationCollection>> loadCollections({String? uid}) async {
     final snap = await _db.collection('collections').get();
     final list = await Future.wait(snap.docs.map((d) async {
-      final entries = await d.reference.collection('entries').orderBy('year').get();
-      return collectionFromMap(
-        d.id,
-        d.data(),
-        [for (final e in entries.docs) timelineEntryFromMap(e.id, e.data())],
-      );
+      return collectionFromMap(d.id, d.data(), await loadEntries(d.id, uid: uid));
     }));
     // A card needs at least one year, so skip empty collections.
     return list.where((c) => c.timeline.isNotEmpty).toList();
   }
 
+  /// Approved entries plus [uid]'s own (two queries, like the stories).
   @override
-  Future<List<TimelineEntry>> loadEntries(String collectionId) async {
-    final snap = await _db
-        .collection('collections')
-        .doc(collectionId)
-        .collection('entries')
-        .orderBy('year')
-        .get();
-    return [for (final e in snap.docs) timelineEntryFromMap(e.id, e.data())];
+  Future<List<TimelineEntry>> loadEntries(String collectionId, {String? uid}) async {
+    final col = _db.collection('collections').doc(collectionId).collection('entries');
+    final snaps = await Future.wait([
+      col.where('status', isEqualTo: 'approved').get(),
+      if (uid != null) col.where('uploadedBy', isEqualTo: uid).get(),
+    ]);
+    final byId = <String, TimelineEntry>{
+      for (final snap in snaps)
+        for (final e in snap.docs) e.id: timelineEntryFromMap(e.id, e.data()),
+    };
+    return byId.values.toList()..sort((a, b) => a.year.compareTo(b.year));
+  }
+
+  @override
+  Future<bool> isSuspended(String uid) async =>
+      (await _db.collection('suspensions').doc(uid).get()).exists;
+
+  @override
+  Stream<AppConfig> watchConfig() => _db
+      .collection('appConfig')
+      .doc('content')
+      .snapshots()
+      .map((snap) => appConfigFromMap(snap.data()));
+
+  @override
+  Stream<List<Announcement>> watchAnnouncements() => _db
+      .collection('announcements')
+      .where('active', isEqualTo: true)
+      .snapshots()
+      .map((snap) => [for (final d in snap.docs) announcementFromMap(d.id, d.data())]
+        ..sort((a, b) => (b.createdAt ?? DateTime(0)).compareTo(a.createdAt ?? DateTime(0))));
+
+  @override
+  Future<void> submitReport(Report report) async {
+    final ref = _db.collection('reports').doc(report.id);
+    try {
+      await ref.set({
+        'kind': report.kind.name,
+        'targetId': report.targetId,
+        if (report.collectionId != null) 'collectionId': report.collectionId,
+        if (report.targetOwner != null) 'targetOwner': report.targetOwner,
+        'reason': report.reason.name,
+        'note': report.note,
+        'reportedBy': report.reportedBy,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    } on FirebaseException catch (e) {
+      // The id is per user and thing: writing it again is an update, which
+      // the rules don't allow.
+      if (e.code == 'permission-denied') throw const AlreadyReportedException();
+      rethrow;
+    }
   }
 
   @override
@@ -351,8 +417,17 @@ class FirestoreActivityStore implements ActivityStore {
       if (photoId != null) 'photoId': photoId,
       'uploadedBy': uid,
       'createdAt': FieldValue.serverTimestamp(),
+      // Others see it once an admin approves it (admin interface).
+      'status': 'pending',
     });
-    return TimelineEntry(id: ref.id, year: year, caption: caption, photoId: photoId);
+    return TimelineEntry(
+      id: ref.id,
+      year: year,
+      caption: caption,
+      photoId: photoId,
+      uploadedBy: uid,
+      pendingReview: true,
+    );
   }
 }
 
@@ -407,12 +482,23 @@ class MemoryActivityStore implements ActivityStore {
         : SaveResult(points: total, alreadyDone: done);
   }
 
+  /// Like the rules: approved stories, plus [uid]'s own pending ones.
   @override
-  Future<List<Story>> loadStories() async => List.of(_stories);
+  Future<List<Story>> loadStories({String? uid}) async =>
+      [for (final s in _stories) if (!s.pendingReview || s.authorUid == uid) s];
+
+  /// Every story, pending ones too (what an admin sees).
+  List<Story> get allStories => List.of(_stories);
+
+  /// What an admin's approve does (see MemoryAdminStore).
+  void approveStory(String storyId) {
+    final i = _stories.indexWhere((s) => s.id == storyId);
+    if (i >= 0) _stories[i] = copyStoryWithId(_stories[i], storyId, pendingReview: false);
+  }
 
   @override
   Future<Story> publishStory(Story story) async {
-    final saved = copyStoryWithId(story, 'mem${_nextId++}');
+    final saved = copyStoryWithId(story, 'mem${_nextId++}', pendingReview: true);
     _stories.insert(0, saved);
     return saved;
   }
@@ -515,16 +601,76 @@ class MemoryActivityStore implements ActivityStore {
   /// Tests can put collections here. Empty means the app shows the samples.
   List<TransformationCollection> collections = [];
 
+  static bool _visible(TimelineEntry e, String? uid) => !e.pendingReview || e.uploadedBy == uid;
+
+  /// Like the rules: approved entries, plus [uid]'s own pending ones.
   @override
-  Future<List<TransformationCollection>> loadCollections() async =>
-      collections.where((c) => c.timeline.isNotEmpty).toList();
+  Future<List<TransformationCollection>> loadCollections({String? uid}) async => [
+        for (final c in collections)
+          if (c.timeline.any((e) => _visible(e, uid)))
+            TransformationCollection(
+              id: c.id,
+              title: c.title,
+              kind: c.kind,
+              placeId: c.placeId,
+              timeline: [for (final e in c.timeline) if (_visible(e, uid)) e],
+            ),
+      ];
+
+  /// What an admin's approve or reject does to an entry (MemoryAdminStore).
+  void reviewEntry(String collectionId, String entryId, {required bool approve}) {
+    TimelineEntry? edit(TimelineEntry e) =>
+        e.id != entryId ? e : (approve ? copyEntry(e, pendingReview: false) : null);
+    final built = builtInEntries[collectionId];
+    if (built != null) {
+      builtInEntries[collectionId] = [for (final e in built) ?edit(e)];
+    }
+    final i = collections.indexWhere((c) => c.id == collectionId);
+    if (i >= 0) {
+      final c = collections[i];
+      collections[i] = TransformationCollection(
+        id: c.id,
+        title: c.title,
+        kind: c.kind,
+        placeId: c.placeId,
+        timeline: [for (final e in c.timeline) ?edit(e)],
+      );
+    }
+  }
+
+  /// Uids an admin suspended. Tests add to it.
+  final Set<String> suspended = {};
+
+  @override
+  Future<bool> isSuspended(String uid) async => suspended.contains(uid);
+
+  /// Tests add configs here to act as an admin's change.
+  final config = StreamController<AppConfig>.broadcast();
+
+  @override
+  Stream<AppConfig> watchConfig() => config.stream;
+
+  /// Tests add lists here to act as an admin's announcement.
+  final announcements = StreamController<List<Announcement>>.broadcast();
+
+  @override
+  Stream<List<Announcement>> watchAnnouncements() => announcements.stream;
+
+  /// Reports users sent, by id.
+  final Map<String, Report> reports = {};
+
+  @override
+  Future<void> submitReport(Report report) async {
+    if (reports.containsKey(report.id)) throw const AlreadyReportedException();
+    reports[report.id] = report;
+  }
 
   /// Years users added to the built-in collections, by collection id.
   final Map<String, List<TimelineEntry>> builtInEntries = {};
 
   @override
-  Future<List<TimelineEntry>> loadEntries(String collectionId) async =>
-      List.of(builtInEntries[collectionId] ?? const []);
+  Future<List<TimelineEntry>> loadEntries(String collectionId, {String? uid}) async =>
+      [for (final e in builtInEntries[collectionId] ?? const <TimelineEntry>[]) if (_visible(e, uid)) e];
 
   @override
   Future<String> createCollection({
@@ -565,6 +711,8 @@ class MemoryActivityStore implements ActivityStore {
       year: year,
       caption: caption,
       photoId: photoId,
+      uploadedBy: uid,
+      pendingReview: true,
     );
     final i = collections.indexWhere((c) => c.id == collectionId);
     if (i < 0 && collectionId.startsWith(builtInCollectionPrefix)) {
@@ -606,7 +754,71 @@ TimelineEntry timelineEntryFromMap(String id, Map<String, dynamic> m) => Timelin
       year: (m['year'] as num?)?.toInt() ?? 0,
       caption: m['caption'] as String? ?? '',
       photoId: m['photoId'] as String?,
+      uploadedBy: m['uploadedBy'] as String?,
+      pendingReview: m['status'] == 'pending',
     );
+
+/// [e] with a new review state.
+TimelineEntry copyEntry(TimelineEntry e, {required bool pendingReview}) => TimelineEntry(
+      year: e.year,
+      caption: e.caption,
+      id: e.id,
+      photoId: e.photoId,
+      asset: e.asset,
+      credit: e.credit,
+      label: e.label,
+      uploadedBy: e.uploadedBy,
+      pendingReview: pendingReview,
+    );
+
+AppConfig appConfigFromMap(Map<String, dynamic>? m) {
+  if (m == null) return AppConfig.empty;
+  final missions = <String, MissionOverride>{};
+  final raw = m['missions'];
+  if (raw is Map) {
+    for (final e in raw.entries) {
+      final v = e.value;
+      if (e.key is! String || v is! Map) continue;
+      final points = v['points'];
+      if (v['title'] is! String || v['detail'] is! String || points is! num) continue;
+      missions[e.key as String] = MissionOverride(
+        title: v['title'] as String,
+        detail: v['detail'] as String,
+        points: points.toInt(),
+      );
+    }
+  }
+  final rawClues = m['clues'];
+  List<MissionClue>? clues;
+  if (rawClues is List) {
+    clues = [
+      for (final c in rawClues)
+        if (c is Map && c['clue'] is String)
+          MissionClue(
+            clue: c['clue'] as String,
+            placeId: c['placeId'] as String?,
+            radiusKm: (c['radiusKm'] as num?)?.toDouble() ?? 0.3,
+          ),
+    ];
+    if (clues.isEmpty) clues = null;
+  }
+  return AppConfig(missions: missions, clues: clues);
+}
+
+Announcement announcementFromMap(String id, Map<String, dynamic> m) => Announcement(
+      id: id,
+      text: m['text'] as String? ?? '',
+      active: m['active'] == true,
+      createdAt: m['createdAt'] is Timestamp ? (m['createdAt'] as Timestamp).toDate() : null,
+    );
+
+/// Thrown when a user reports the same thing twice.
+class AlreadyReportedException implements Exception {
+  const AlreadyReportedException();
+
+  @override
+  String toString() => 'You already reported this.';
+}
 
 Map<String, dynamic> storyToMap(Story s) => {
       'authorUid': s.authorUid,
@@ -759,10 +971,11 @@ Story storyFromMap(String id, Map<String, dynamic> m) {
     photoIds: [for (final id in (m['photoIds'] as List? ?? const [])) if (id is String) id],
     tags: [for (final t in (m['tags'] as List? ?? const [])) if (t is String) t],
     onSite: m['onSite'] == true,
+    pendingReview: m['status'] == 'pending',
   );
 }
 
-Story copyStoryWithId(Story s, String id) => Story(
+Story copyStoryWithId(Story s, String id, {bool? pendingReview}) => Story(
       id: id,
       placeId: s.placeId,
       placeName: s.placeName,
@@ -779,6 +992,7 @@ Story copyStoryWithId(Story s, String id) => Story(
       photoIds: s.photoIds,
       tags: s.tags,
       onSite: s.onSite,
+      pendingReview: pendingReview ?? s.pendingReview,
     );
 
 /// "Just now", "5m ago", "3h ago", "Yesterday", "4d ago", or a date.

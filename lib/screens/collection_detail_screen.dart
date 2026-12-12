@@ -8,6 +8,8 @@ import '../theme/app_theme.dart';
 import '../widgets/add_collection_photo_sheet.dart';
 import '../widgets/stored_photo.dart';
 import 'place_detail_screen.dart';
+import '../models/admin_models.dart';
+import '../widgets/review_widgets.dart';
 
 /// One Neighborhood Transformation collection (M16): every year with its
 /// photo and caption, oldest first, and "Add a photo". Opened by tapping a
@@ -35,7 +37,9 @@ class CollectionDetailScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Collection')),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => showAddCollectionPhotoSheet(context, collectionId: c.id),
+        onPressed: () {
+          if (canPost(context)) showAddCollectionPhotoSheet(context, collectionId: c.id);
+        },
         backgroundColor: AppColors.terracotta,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add_a_photo_outlined),
@@ -94,7 +98,12 @@ class CollectionDetailScreen extends StatelessWidget {
           ],
           const SizedBox(height: 20),
           for (var i = 0; i < c.timeline.length; i++)
-            _EraTile(entry: c.timeline[i], isLast: i == c.timeline.length - 1),
+            _EraTile(
+              entry: c.timeline[i],
+              isLast: i == c.timeline.length - 1,
+              collectionId: c.id,
+              myUid: content.uid,
+            ),
         ],
       ),
     );
@@ -104,10 +113,17 @@ class CollectionDetailScreen extends StatelessWidget {
 /// One year on the timeline: a dot and line on the left, the photo and
 /// caption on the right.
 class _EraTile extends StatelessWidget {
-  const _EraTile({required this.entry, required this.isLast});
+  const _EraTile({
+    required this.entry,
+    required this.isLast,
+    required this.collectionId,
+    this.myUid,
+  });
 
   final TimelineEntry entry;
   final bool isLast;
+  final String collectionId;
+  final String? myUid;
 
   @override
   Widget build(BuildContext context) {
@@ -149,13 +165,40 @@ class _EraTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    entry.yearText,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 16,
-                      color: AppColors.ink,
-                    ),
+                  Row(
+                    children: [
+                      Text(
+                        entry.yearText,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 16,
+                          color: AppColors.ink,
+                        ),
+                      ),
+                      if (entry.pendingReview) ...[
+                        const SizedBox(width: 8),
+                        const InReviewChip(),
+                      ],
+                      const Spacer(),
+                      // A photo a user added, published, by someone else.
+                      if (entry.uploadedBy != null &&
+                          entry.uploadedBy != myUid &&
+                          entry.id != null &&
+                          !entry.pendingReview)
+                        IconButton(
+                          tooltip: 'Report photo',
+                          visualDensity: VisualDensity.compact,
+                          icon: Icon(Icons.flag_outlined, size: 18, color: AppColors.muted),
+                          onPressed: () => showReportDialog(
+                            context,
+                            kind: ReportKind.entry,
+                            targetId: entry.id!,
+                            collectionId: collectionId,
+                            what: 'photo',
+                            targetOwner: entry.uploadedBy,
+                          ),
+                        ),
+                    ],
                   ),
                   const SizedBox(height: 8),
                   ClipRRect(

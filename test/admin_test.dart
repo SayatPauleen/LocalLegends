@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -6,17 +5,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:local_legends/data/activity_store.dart';
 import 'package:local_legends/data/admin_store.dart';
+import 'package:local_legends/data/sample_content_repository.dart';
+import 'package:local_legends/models/admin_models.dart';
 import 'package:local_legends/models/dashboard_models.dart';
 import 'package:local_legends/providers/admin_provider.dart';
 import 'package:local_legends/providers/content_provider.dart';
 import 'package:local_legends/screens/admin_screen.dart';
+import 'package:local_legends/screens/story_detail_screen.dart';
 import 'package:local_legends/services/photo_service.dart';
 import 'package:local_legends/theme/app_theme.dart';
 import 'package:local_legends/widgets/stored_photo.dart';
-
-final _png = base64Decode(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
-);
 
 /// A photo the rules hide: someone else's, not approved yet.
 class _InReviewPhotos extends PhotoService {
@@ -27,10 +25,12 @@ class _InReviewPhotos extends PhotoService {
   bool isInReview(String photoId) => true;
 }
 
-/// Admin interface: review photos and suggested places, delete stories.
+/// Admin interface: review posts, reports, suspensions, places, missions,
+/// clues, announcements and the activity log.
 void main() {
   late MemoryActivityStore store;
   late MemoryAdminStore adminStore;
+  final builtInId = const SampleContentRepository().collections().first.id;
 
   setUp(() {
     store = MemoryActivityStore();
@@ -49,73 +49,197 @@ void main() {
     return c;
   }
 
-  Future<AdminProvider> admin(String uid) async {
+  Future<AdminProvider> admin([String uid = 'admin1']) async {
     final a = AdminProvider(adminStore)..attachUser(uid);
     await settle();
+    await a.refresh();
     return a;
   }
 
-  test('only users in admins/ are admins', () async {
-    expect((await admin('admin1')).isAdmin, isTrue);
-    expect((await admin('u1')).isAdmin, isFalse);
+  test('only users in admins/ are admins; the app waits until it knows', () async {
+    final a = AdminProvider(adminStore)..attachUser('admin1');
+    expect(a.checked, isFalse);
+    await settle();
+    expect(a.checked, isTrue);
+    expect(a.isAdmin, isTrue);
+
+    // "View as user" and back.
+    a.viewAsUser();
+    expect(a.viewingAsUser, isTrue);
+    a.backToAdmin();
+    expect(a.viewingAsUser, isFalse);
 
     // A non-admin loads nothing.
-    adminStore.photos.add(PendingPhoto(id: 'ph1', ownerUid: 'u1', usedFor: 'story', bytes: _png));
+    final u1 = await loggedIn('u1');
+    await u1.publishStory(place: u1.placeById('p4')!, text: 'Hello');
     final user = await admin('u1');
-    await user.refresh();
-    expect(user.pendingPhotos, isEmpty);
+    expect(user.isAdmin, isFalse);
+    expect(user.checked, isTrue);
+    expect(user.pendingStories, isEmpty);
   });
 
-  test('approving or removing a photo takes it off the list', () async {
-    adminStore.photos.addAll([
-      PendingPhoto(id: 'ph1', ownerUid: 'u1', usedFor: 'story', bytes: _png),
-      PendingPhoto(id: 'ph2', ownerUid: 'u2', usedFor: 'collection', bytes: _png),
-    ]);
-    final a = await admin('admin1');
-    await a.refresh();
-    expect(a.pendingPhotos.map((p) => p.id), ['ph1', 'ph2']);
+  test('a new story is hidden from others until an admin approves it', () async {
+    final u1 = await loggedIn('u1');
+    await u1.publishStory(place: u1.placeById('p4')!, text: 'Great lomi here');
+    expect(u1.myStories.single.pendingReview, isTrue);
+    expect((await loggedIn('u2')).feedStories.where((s) => s.authorUid == 'u1'), isEmpty);
 
-    await a.approvePhoto(a.pendingPhotos.first);
-    expect(adminStore.approvedPhotos, {'ph1'});
-    await a.removePhoto(a.pendingPhotos.single);
-    expect(a.pendingPhotos, isEmpty);
-    expect(adminStore.photos, isEmpty);
+    final a = await admin();
+    expect(a.pendingStories.single.excerpt, 'Great lomi here');
+    await a.approveStory(a.pendingStories.single);
+    expect(a.pendingStories, isEmpty);
+
+    final u2 = await loggedIn('u2');
+    final seen = u2.feedStories.where((s) => s.authorUid == 'u1').single;
+    expect(seen.excerpt, 'Great lomi here');
+    expect(seen.pendingReview, isFalse);
   });
 
-  test('an approved suggestion shows for everyone; a rejected one is gone', () async {
+  test('a rejected story is deleted, also for its author', () async {
+    final u1 = await loggedIn('u1');
+    await u1.publishStory(place: u1.placeById('p4')!, text: 'asdfasdf');
+    final a = await admin();
+    await a.rejectStory(a.pendingStories.single);
+    await u1.refresh();
+    expect(u1.myStories, isEmpty);
+    expect(adminStore.logEntries.first.action, 'Rejected story');
+  });
+
+  test('a collection photo is hidden from others until approved', () async {
+    final u1 = await loggedIn('u1');
+    await u1.addCollectionPhoto(collectionId: builtInId, year: 1995, caption: 'Back then', photoId: 'ph1');
+    final mine = u1.collectionById(builtInId)!.timeline.where((e) => e.year == 1995).single;
+    expect(mine.pendingReview, isTrue);
+    var u2 = await loggedIn('u2');
+    expect(u2.collectionById(builtInId)!.timeline.where((e) => e.year == 1995), isEmpty);
+
+    final a = await admin();
+    expect(a.pendingEntries.single.entry.caption, 'Back then');
+    await a.approveEntry(a.pendingEntries.single);
+
+    u2 = await loggedIn('u2');
+    final seen = u2.collectionById(builtInId)!.timeline.where((e) => e.year == 1995).single;
+    expect(seen.pendingReview, isFalse);
+  });
+
+  test('suggested places: approve, reject, or make official', () async {
     final u1 = await loggedIn('u1');
     final good = await u1.suggestPlace(
         name: "Mang Ben's Goto", category: GemCategory.streetFood, blurb: 'Goto since 1990.',
         lat: 13.77, lng: 121.07);
     final bad = await u1.suggestPlace(
         name: 'asdfgh', category: GemCategory.cultural, blurb: 'test', lat: 13.78, lng: 121.08);
+    final best = await u1.suggestPlace(
+        name: 'Old Bakery', category: GemCategory.smallBusiness, blurb: 'Pandesal since 1950.',
+        lat: 13.76, lng: 121.06);
     final u2 = await loggedIn('u2');
     expect(u2.placeById(good.id), isNull);
 
-    final a = await admin('admin1');
-    await a.refresh();
-    expect(a.suggestionsToReview.map((p) => p.name), ["Mang Ben's Goto", 'asdfgh']);
-
-    await a.approveSuggestion(a.suggestionsToReview.first);
-    await a.rejectSuggestion(a.suggestionsToReview.single);
+    final a = await admin();
+    expect(a.suggestionsToReview.map((p) => p.name), ["Mang Ben's Goto", 'asdfgh', 'Old Bakery']);
+    await a.approveSuggestion(a.suggestionsToReview[0]);
+    await a.rejectSuggestion(a.suggestionsToReview[0]);
+    await a.promoteSuggestion(a.suggestionsToReview[0]);
     await settle();
     expect(u2.placeById(good.id)?.name, "Mang Ben's Goto");
     expect(u2.placeById(bad.id), isNull);
-    expect(u1.placeById(bad.id), isNull);
+    expect(adminStore.officialPlaces[best.id]?.name, 'Old Bakery');
     expect(a.suggestionsToReview, isEmpty);
   });
 
-  test('an admin can delete any story', () async {
-    final u1 = await loggedIn('u1');
-    await u1.publishStory(place: u1.placeById('p4')!, text: 'nonsense');
-    final story = u1.myStories.single;
+  test('a suspended user can browse but not post, until it is lifted', () async {
+    adminStore.accounts.add(const UserSummary(uid: 'u1', username: 'maria', displayName: 'Maria'));
+    final a = await admin();
+    await a.suspend(a.users.single, reason: 'spam');
+    expect(a.isSuspended('u1'), isTrue);
 
-    final a = await admin('admin1');
-    await a.deleteStory(story);
-    u1.forgetStory(story.id);
-    expect(adminStore.deletedStories, [story.id]);
-    expect(u1.feedStories, isEmpty);
-    expect(await store.loadStories(), isEmpty);
+    final u1 = await loggedIn('u1');
+    expect(u1.isSuspended, isTrue);
+    expect(u1.places, isNotEmpty); // still browses
+    expect(() => u1.publishStory(place: u1.placeById('p4')!, text: 'spam'), throwsArgumentError);
+
+    await a.unsuspend(a.users.single);
+    await u1.refresh();
+    await settle();
+    expect(u1.isSuspended, isFalse);
+    await u1.publishStory(place: u1.placeById('p4')!, text: 'Back again');
+    expect(u1.myStories, hasLength(1));
+  });
+
+  test('reports: once per user; the admin removes or keeps the thing', () async {
+    final u1 = await loggedIn('u1');
+    await u1.publishStory(place: u1.placeById('p4')!, text: 'Buy cheap phones at my shop!!!');
+    final a = await admin();
+    await a.approveStory(a.pendingStories.single);
+    final storyId = store.allStories.single.id;
+
+    final u2 = await loggedIn('u2');
+    await u2.report(kind: ReportKind.story, targetId: storyId, reason: ReportReason.spam, targetOwner: 'u1');
+    expect(
+      () => u2.report(kind: ReportKind.story, targetId: storyId, reason: ReportReason.spam),
+      throwsA(isA<AlreadyReportedException>()),
+    );
+    final u3 = await loggedIn('u3');
+    await u3.report(kind: ReportKind.story, targetId: storyId, reason: ReportReason.offensive, note: 'ad');
+
+    await a.refresh();
+    final group = a.reports.single;
+    expect(group.reports, hasLength(2));
+    expect(group.title, contains('by u1'));
+    expect(group.target?.ownerUid, 'u1');
+
+    await a.removeReported(group);
+    expect(a.reports, isEmpty);
+    expect(store.allStories, isEmpty);
+    expect(store.reports, isEmpty);
+  });
+
+  test('missions, clues and announcements change for everyone', () async {
+    final u1 = await loggedIn('u1');
+    final first = u1.missionDefinitions.first;
+    final a = await admin();
+
+    await a.saveConfig(
+      AppConfig(
+        missions: {first.id: const MissionOverride(title: 'Try the goto', detail: 'Any goto stall', points: 40)},
+        clues: const [MissionClue(clue: 'Where the bells ring', placeId: 'p1', radiusKm: 0.2)],
+      ),
+      what: 'missions',
+    );
+    await settle();
+    expect(u1.missionDefinitions.first.title, 'Try the goto');
+    expect(u1.missionDefinitions.first.points, 40);
+    expect(u1.missionDefinitions.first.goal, first.goal); // the task stays
+    expect(u1.missionClues.single.clue, 'Where the bells ring');
+
+    await a.postAnnouncement('Festival this weekend!');
+    await settle();
+    expect(u1.announcements.single.text, 'Festival this weekend!');
+    await a.endAnnouncement(a.announcements.single);
+    await settle();
+    expect(u1.announcements, isEmpty);
+
+    await a.loadLog();
+    expect(a.log.map((e) => e.action),
+        ['Ended announcement', 'Posted announcement', 'Changed missions']);
+  });
+
+  test('older posts are published once, old test stories deleted', () async {
+    const keep = Story(
+        id: 'old1', placeName: 'Plaza', category: GemCategory.cultural, authorName: 'A',
+        excerpt: 'x', distanceKm: 0, supportCount: 0, postedAgo: '', placeId: 'p1');
+    const orphan = Story(
+        id: 'old2', placeName: 'Fake', category: GemCategory.cultural, authorName: 'A',
+        excerpt: 'x', distanceKm: 0, supportCount: 0, postedAgo: '', placeId: 'gone');
+    adminStore.oldContent = const OldContent(stories: [keep, orphan], suggestionIds: ['sug_1']);
+    final a = await admin();
+    expect(a.oldContent.count, 3);
+
+    await a.publishOldContent(deleteStories: [orphan]);
+    expect(adminStore.published!.stories.map((s) => s.id), ['old1']);
+    expect(adminStore.published!.suggestionIds, ['sug_1']);
+    expect(adminStore.deletedOld.map((s) => s.id), ['old2']);
+    expect(a.oldContent.isEmpty, isTrue);
   });
 
   testWidgets('a photo in review shows a placeholder to others', (tester) async {
@@ -127,87 +251,52 @@ void main() {
     expect(find.text('Photo in review'), findsOneWidget);
   });
 
-  testWidgets('the admin screen approves a photo', (tester) async {
+  Future<(ContentProvider, AdminProvider)> pumpAdmin(WidgetTester tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
-    adminStore.photos.add(PendingPhoto(id: 'ph1', ownerUid: 'u1', usedFor: 'story', bytes: _png));
-    adminStore.accounts.add(const UserSummary(uid: 'u1', username: 'maria', displayName: 'Maria'));
-
     late ContentProvider content;
     late AdminProvider a;
     await tester.runAsync(() async {
       content = await loggedIn('admin1');
-      a = await admin('admin1');
+      a = await admin();
     });
     await tester.pumpWidget(MultiProvider(
       providers: [
         ChangeNotifierProvider.value(value: content),
         ChangeNotifierProvider.value(value: a),
+        Provider<PhotoService>.value(value: _InReviewPhotos()),
       ],
       child: MaterialApp(theme: buildAppTheme(), home: const AdminScreen()),
     ));
-    await tester.runAsync(settle);
     await tester.pumpAndSettle();
-    expect(find.text('Photos (1)'), findsOneWidget);
+    return (content, a);
+  }
 
-    await tester.tap(find.text('Photos (1)'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('@maria · for a story'), findsOneWidget);
-
-    await tester.tap(find.text('Approve'));
-    await tester.runAsync(settle);
-    await tester.pumpAndSettle();
-    expect(adminStore.approvedPhotos, {'ph1'});
-    expect(find.text('Photos (0)'), findsOneWidget);
-
-    // The other tabs draw too.
-    await tester.ensureVisible(find.widgetWithText(Tab, 'Users'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(Tab, 'Users'));
-    await tester.pumpAndSettle();
-    expect(find.text('Maria'), findsOneWidget);
-    await tester.tap(find.widgetWithText(Tab, 'Stories'));
-    await tester.pumpAndSettle();
-    expect(find.text('No stories yet.'), findsOneWidget);
-    await tester.ensureVisible(find.widgetWithText(Tab, 'Overview'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(Tab, 'Overview'));
-    await tester.pumpAndSettle();
-    expect(find.text('Photos to review'), findsOneWidget);
-  });
-
-  testWidgets('the admin screen approves a suggested place', (tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
-    tester.view.devicePixelRatio = 2;
-    addTearDown(tester.view.reset);
-
-    late ContentProvider u1;
-    late ContentProvider content;
-    late AdminProvider a;
+  testWidgets('the admin app reviews a story and a place', (tester) async {
     await tester.runAsync(() async {
-      u1 = await loggedIn('u1');
+      final u1 = await loggedIn('u1');
+      await u1.publishStory(place: u1.placeById('p4')!, text: 'Great lomi here');
       await u1.suggestPlace(
           name: "Mang Ben's Goto", category: GemCategory.streetFood, blurb: 'Goto since 1990.',
           lat: 13.77, lng: 121.07);
-      content = await loggedIn('admin1');
-      a = await admin('admin1');
     });
-    await tester.pumpWidget(MultiProvider(
-      providers: [
-        ChangeNotifierProvider.value(value: content),
-        ChangeNotifierProvider.value(value: a),
-      ],
-      child: MaterialApp(theme: buildAppTheme(), home: const AdminScreen()),
-    ));
+    await pumpAdmin(tester);
+    expect(find.text('Waiting for review'), findsOneWidget);
+    expect(find.text('2'), findsWidgets);
+
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Review'));
+    await tester.pumpAndSettle();
+    expect(find.text('Great lomi here'), findsOneWidget);
+    await tester.tap(find.text('Approve'));
     await tester.runAsync(settle);
     await tester.pumpAndSettle();
+    expect(find.text('Stories (0)'), findsOneWidget);
+    expect(store.allStories.single.pendingReview, isFalse);
 
     await tester.tap(find.text('Places (1)'));
     await tester.pumpAndSettle();
-    expect(find.text("Mang Ben's Goto"), findsOneWidget);
     expect(find.text('Goto since 1990.'), findsOneWidget);
-
     await tester.tap(find.text('Approve'));
     await tester.runAsync(settle);
     await tester.pumpAndSettle();
@@ -215,14 +304,67 @@ void main() {
     expect(store.suggested.single.pendingReview, isFalse);
   });
 
-  testWidgets('non-admins cannot open the admin screen', (tester) async {
-    late AdminProvider a;
-    await tester.runAsync(() async => a = await admin('u1'));
+  testWidgets('the admin app suspends a user and shows reports and Manage', (tester) async {
+    adminStore.accounts.add(const UserSummary(uid: 'u1', username: 'maria', displayName: 'Maria'));
+    await tester.runAsync(() async {
+      final u2 = await loggedIn('u2');
+      await u2.report(kind: ReportKind.place, targetId: 'sug_x', reason: ReportReason.wrong);
+    });
+    await pumpAdmin(tester);
+
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Users'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Maria'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Suspend'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'spam');
+    await tester.tap(find.widgetWithText(TextButton, 'Suspend'));
+    await tester.runAsync(settle);
+    await tester.pumpAndSettle();
+    expect(store.suspended, {'u1'});
+    expect(find.textContaining('Suspended'), findsWidgets);
+
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Reports'));
+    await tester.pumpAndSettle();
+    expect(find.text('Already deleted'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.runAsync(settle);
+    await tester.pumpAndSettle();
+    expect(find.text('No open reports.'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Manage'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mystery clues'), findsOneWidget);
+    expect(find.text('Announcements'), findsOneWidget);
+    await tester.tap(find.text('Missions'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('pts'), findsWidgets);
+  });
+  testWidgets('a user reports someone else\'s story from the story page', (tester) async {
+    late ContentProvider u2;
+    await tester.runAsync(() async {
+      final u1 = await loggedIn('u1');
+      await u1.publishStory(place: u1.placeById('p4')!, text: 'Buy my phones');
+      store.approveStory(store.allStories.single.id);
+      u2 = await loggedIn('u2');
+    });
+    final story = u2.feedStories.firstWhere((s) => s.authorUid == 'u1');
     await tester.pumpWidget(ChangeNotifierProvider.value(
-      value: a,
-      child: const MaterialApp(home: AdminScreen()),
+      value: u2,
+      child: MaterialApp(theme: buildAppTheme(), home: StoryDetailScreen(story: story)),
     ));
-    await tester.pump();
-    expect(find.text('Only admins can open this page.'), findsOneWidget);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Report story'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Spam or nonsense'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Report'));
+    await tester.runAsync(settle);
+    await tester.pumpAndSettle();
+    expect(store.reports.values.single.reason, ReportReason.spam);
+    expect(store.reports.values.single.targetOwner, 'u1');
+    expect(find.text('Thanks. An admin will look at it.'), findsOneWidget);
   });
 }

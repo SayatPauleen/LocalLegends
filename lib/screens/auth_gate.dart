@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../providers/admin_provider.dart';
 import '../providers/auth_provider.dart';
+import '../theme/app_theme.dart';
+import 'admin_screen.dart';
 import 'home_shell.dart';
 import 'login_screen.dart';
 import 'onboarding_screen.dart';
@@ -20,6 +23,8 @@ enum _Stage { welcome, onboarding, login }
 ///     logged out -> Splash with "Let's explore"
 ///                     -> Onboarding (first time only) -> Sign up / Log in
 ///                   "I already have an account" -> Log in
+///   admins (admins/{uid}) get the admin app instead of HomeShell, and can
+///   look at the user app from there ("View as user").
 class AuthGate extends StatefulWidget {
   const AuthGate({super.key});
 
@@ -75,6 +80,13 @@ class _AuthGateState extends State<AuthGate> {
     if (status == AuthStatus.authenticated) {
       // After logging out, start again from the splash, not the login form.
       _stage = _Stage.welcome;
+      final admin = context.watch<AdminProvider?>();
+      // Wait until we know whether this is an admin, so an admin never
+      // sees the user app flash first.
+      if (admin != null && !admin.checked) return const SplashScreen();
+      if (admin != null && admin.isAdmin) {
+        return admin.viewingAsUser ? const _UserPeek() : const AdminScreen();
+      }
       return const HomeShell();
     }
 
@@ -92,5 +104,48 @@ class _AuthGateState extends State<AuthGate> {
       case _Stage.login:
         return const LoginScreen();
     }
+  }
+}
+
+/// The user app as an admin sees it, with a bar back to the admin app.
+class _UserPeek extends StatelessWidget {
+  const _UserPeek();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Material(
+          color: AppColors.teal,
+          child: SafeArea(
+            bottom: false,
+            child: SizedBox(
+              height: 44,
+              child: Row(
+                children: [
+                  const SizedBox(width: 16),
+                  const Icon(Icons.visibility_outlined, color: Colors.white, size: 18),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text('Viewing the app as a user',
+                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                  ),
+                  TextButton(
+                    style: TextButton.styleFrom(foregroundColor: Colors.white),
+                    onPressed: context.read<AdminProvider>().backToAdmin,
+                    child: const Text('Back to admin'),
+                  ),
+                  const SizedBox(width: 4),
+                ],
+              ),
+            ),
+          ),
+        ),
+        // HomeShell keeps its own SafeArea; the bar above already took the top.
+        Expanded(
+          child: MediaQuery.removePadding(context: context, removeTop: true, child: const HomeShell()),
+        ),
+      ],
+    );
   }
 }

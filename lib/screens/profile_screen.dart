@@ -11,7 +11,6 @@ import '../widgets/badge_grid.dart';
 import '../widgets/edit_profile_dialog.dart';
 import '../widgets/place_tile.dart';
 import '../widgets/story_card.dart';
-import 'admin_screen.dart';
 import 'settings_screens.dart';
 import 'story_detail_screen.dart';
 import 'support_tracker_screen.dart';
@@ -163,12 +162,12 @@ class ProfileScreen extends StatelessWidget {
               style: TextStyle(fontSize: 12, letterSpacing: 0.8, color: AppColors.muted),
             ),
             const SizedBox(height: 4),
-            // Only admins (an admins/{uid} document) see this.
+            // Only admins see this, while they look at the app as a user.
             if (context.watch<AdminProvider?>()?.isAdmin ?? false)
               _SettingsTile(
                 icon: Icons.admin_panel_settings_outlined,
-                label: 'Admin',
-                onTap: () => AdminScreen.open(context),
+                label: 'Back to admin',
+                onTap: context.read<AdminProvider>().backToAdmin,
               ),
             _SettingsTile(
               icon: Icons.volunteer_activism_outlined,

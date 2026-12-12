@@ -17,7 +17,7 @@ A community app for discovering, supporting and telling the stories of the hidde
 | F-09 | Profile: points, badges, stories, supported places |
 | F-10 | Settings: theme, notifications, privacy, Terms and Privacy policy |
 | F-11 | Suggest a place that isn't in the app yet |
-| F-12 | Admin interface: review new photos and suggested places, delete stories, see users |
+| F-12 | Admin app: review new stories, collection photos and suggested places; reports; suspend users; edit places, missions and Mystery clues; announcements; activity log |
 
 ## Tech
 
@@ -55,7 +55,7 @@ Optional: use MapTiler map tiles instead of the public OpenStreetMap tiles:
 flutter run --dart-define=MAPTILER_KEY=<your MapTiler key>
 ```
 
-The first debug run uploads the 19 places in `lib/data/sample_content_repository.dart` to Firestore if they differ.
+If Firestore has no places yet (a new Firebase project), the app shows the 19 places in `lib/data/sample_content_repository.dart`. An admin uploads them once from **Admin > Manage > Places > Upload places**, and then edits them there.
 
 ## Test
 
@@ -83,17 +83,26 @@ firestore.rules  Firestore security rules
 
 ## Admin interface
 
-New photos and suggested places stay hidden from other users until an admin approves them. The person who posted them still sees them, marked "in review". The security rules enforce this, so a changed app can't get around it. Admins can also delete any story and see every account.
+Admins log in like everyone else, but get the admin app instead of the user app. **View as user** in its top bar shows the app as users see it; **Back to admin** (the bar at the top, or Profile) returns.
+
+- **Overview:** what waits for review, open reports, users, published stories, suspended accounts.
+- **Review:** every new story, collection photo and suggested place is hidden from other users until an admin approves it. The person who posted it sees it marked **In review**. Approving a post also approves its photos; rejecting deletes them. A suggested place can also be made an **official place** at once.
+- **Reports:** users report a story, collection photo or suggested place (flag button). Each user can report a thing once. The admin removes it, keeps it, or suspends whoever posted it.
+- **Manage:** edit, add or remove official places; change the Mystery clues; change the words and points of missions; post announcements to everyone's Home; delete stories; the activity log.
+- **Users:** every account. A **suspended** user can still browse but can't post stories, photos, places or collections.
+- **Activity log** (top bar menu): who approved, removed or changed what, and when. It is written together with each change and can't be edited or deleted.
+
+The security rules enforce all of this, so a changed app can't get around it (checked with 111 rule tests in the Firestore emulator).
 
 To make someone an admin (only in the Firebase console, never from the app):
 
 1. Authentication > Users: copy the person's **User UID**.
 2. Firestore Database > Start collection `admins` (first time) > Add document. Use the UID as the **Document ID** and add any field, for example `name: "Paula"`.
-3. The person logs out and in again. **Profile > Admin** appears.
+3. The person logs out and in again. The admin app opens.
 
 To remove an admin, delete their `admins/{uid}` document.
 
-Photos and suggested places from before the admin interface count as approved. Old suggestions still show in **Admin > Places**; approve them once so they show for everyone again.
+**Once, after publishing these rules:** stories, collection photos and suggested places from before the review have no review status, so other users don't see them. An admin opens **Overview > Publish older posts** once to make them public again. The same step offers to delete old test stories about places that are no longer in the app.
 
 ## Test account
 

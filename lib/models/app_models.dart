@@ -158,10 +158,19 @@ class TimelineEntry {
     this.asset,
     this.credit,
     this.label,
+    this.uploadedBy,
+    this.pendingReview = false,
   });
 
   final int year;
   final String caption;
+
+  /// Who added this year (null for built-in entries).
+  final String? uploadedBy;
+
+  /// True while an admin hasn't approved it. Only the uploader (and
+  /// admins) see it until then.
+  final bool pendingReview;
 
   /// The entry's Firestore id (null for built-in entries).
   final String? id;

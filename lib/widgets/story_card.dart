@@ -7,6 +7,7 @@ import '../providers/location_provider.dart';
 import '../services/location_service.dart';
 import '../theme/app_theme.dart';
 import 'stored_photo.dart';
+import 'review_widgets.dart';
 
 /// One story in the feed. Shows the story text, the live distance to its
 /// place, and "You support this" when you do,
@@ -143,6 +144,10 @@ class StoryCard extends StatelessWidget {
                     ),
                   ],
                   const Spacer(),
+                  if (story.pendingReview) ...[
+                    const InReviewChip(),
+                    if (supported) const SizedBox(width: 8),
+                  ],
                   // Supports are private, so there is no total to show
                   // (it was always 0); just whether you support the place.
                   if (supported) ...[

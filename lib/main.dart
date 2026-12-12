@@ -68,7 +68,11 @@ Future<void> main() async {
             ..update(settings: settings, content: content, user: location.userLocation),
         ),
         // Picks, saves and loads photos (Collections, stories, mission w2).
-        Provider(create: (_) => PhotoService()),
+        // Follows the logged-in user so its photo cache is per account.
+        ProxyProvider<AuthProvider, PhotoService>(
+          create: (_) => PhotoService(),
+          update: (_, auth, photos) => photos!..attachUser(auth.user?.uid),
+        ),
       ],
       child: const LocalLegendsApp(),
     ),

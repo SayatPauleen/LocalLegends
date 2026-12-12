@@ -10,6 +10,7 @@ import '../providers/content_provider.dart';
 import '../services/photo_service.dart';
 import '../theme/app_theme.dart';
 import 'reward_dialog.dart';
+import 'review_widgets.dart';
 
 /// Value in the collection menu that means "start a new collection".
 const _newCollection = '__new__';
@@ -18,6 +19,7 @@ const _newCollection = '__new__';
 /// start with that collection picked. After saving it shows a message and
 /// the "Mission completed" dialog for weekly mission w2.
 Future<void> showAddCollectionPhotoSheet(BuildContext context, {String? collectionId}) async {
+  if (!canPost(context)) return; // suspended
   final rewards = await showModalBottomSheet<List<MissionReward>>(
     context: context,
     isScrollControlled: true,

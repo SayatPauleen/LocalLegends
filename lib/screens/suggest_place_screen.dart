@@ -11,6 +11,7 @@ import '../providers/content_provider.dart';
 import '../providers/location_provider.dart';
 import '../theme/app_theme.dart';
 import 'place_detail_screen.dart';
+import '../widgets/review_widgets.dart';
 
 /// "Suggest a place" (F-11): a user adds a hidden gem that isn't in the app
 /// yet. Once an admin approves it, it shows for everyone, marked "New", until
@@ -21,8 +22,9 @@ class SuggestPlaceScreen extends StatefulWidget {
   /// Filled in from the Explore search when it found nothing.
   final String initialName;
 
-  static Future<void> open(BuildContext context, {String initialName = ''}) {
-    return Navigator.of(context).push(
+  static Future<void> open(BuildContext context, {String initialName = ''}) async {
+    if (!canPost(context)) return; // suspended
+    await Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => SuggestPlaceScreen(initialName: initialName)),
     );
   }

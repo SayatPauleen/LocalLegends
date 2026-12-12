@@ -14,6 +14,8 @@ import '../widgets/reward_dialog.dart';
 import '../widgets/story_card.dart';
 import 'story_detail_screen.dart';
 import 'write_story_screen.dart';
+import '../models/admin_models.dart';
+import '../widgets/review_widgets.dart';
 
 /// Shop / place page: details, Support (favorite), Check in, Write a Story,
 /// and every story about this place.
@@ -83,7 +85,24 @@ class PlaceDetailScreen extends StatelessWidget {
     final stories = content.storiesForPlace(place);
 
     return Scaffold(
-      appBar: AppBar(title: Text(place.name, overflow: TextOverflow.ellipsis)),
+      appBar: AppBar(
+        title: Text(place.name, overflow: TextOverflow.ellipsis),
+        actions: [
+          // A place someone else suggested can be reported.
+          if (place.suggestedBy != null && place.suggestedBy != content.uid && !place.pendingReview)
+            IconButton(
+              tooltip: 'Report place',
+              icon: const Icon(Icons.flag_outlined),
+              onPressed: () => showReportDialog(
+                context,
+                kind: ReportKind.place,
+                targetId: place.id,
+                what: 'place',
+                targetOwner: place.suggestedBy,
+              ),
+            ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [

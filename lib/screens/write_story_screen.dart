@@ -16,6 +16,7 @@ import '../widgets/reward_dialog.dart';
 import '../widgets/stored_photo.dart';
 import 'story_posted_screen.dart';
 import '../utils/tags.dart';
+import '../widgets/review_widgets.dart';
 
 /// What the editor returns to the screen that opened it.
 enum _StoryOutcome { posted, savedDraft, photoFailedDraft, discarded }
@@ -40,6 +41,7 @@ class WriteStoryScreen extends StatefulWidget {
   /// Opens the editor and, after posting, shows the points earned on the
   /// screen that opened it.
   static Future<void> open(BuildContext context, {Place? place, StoryDraft? draft}) async {
+    if (!canPost(context)) return; // suspended
     final result = await Navigator.of(context).push<_EditorResult>(
       MaterialPageRoute(builder: (_) => WriteStoryScreen(place: place, draft: draft)),
     );

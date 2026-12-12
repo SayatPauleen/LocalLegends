@@ -78,6 +78,18 @@ class PhotoService {
     return ref.id;
   }
 
+  String? _uid;
+
+  /// Called from main.dart when the logged-in user changes. Forgets the
+  /// photos kept in memory, so a photo still in review never shows to
+  /// the next user of the same phone from this cache.
+  void attachUser(String? uid) {
+    if (uid == _uid) return;
+    _uid = uid;
+    _cache.clear();
+    _inReview.clear();
+  }
+
   /// Photos the rules didn't let this user see: someone else's photo that
   /// an admin hasn't approved yet.
   final Set<String> _inReview = {};

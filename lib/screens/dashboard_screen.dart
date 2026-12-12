@@ -18,6 +18,7 @@ import '../widgets/offline_banner.dart';
 import 'place_detail_screen.dart';
 import 'story_detail_screen.dart';
 import 'write_story_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 // Older files import HomeTabs from here.
 export '../providers/tab_navigator.dart' show HomeTabs;
@@ -123,6 +124,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
               LinearProgressIndicator(minHeight: 3, color: AppColors.terracotta),
             ],
             const OfflineBanner(padding: EdgeInsets.only(top: 12)),
+            if (content.isSuspended) ...[
+              const SizedBox(height: 12),
+              const _SuspendedBanner(),
+            ],
+            const _Announcements(),
             if (content.syncError != null) ...[
               const SizedBox(height: 12),
               _ErrorBanner(text: content.syncError!, onRetry: content.refresh),
@@ -392,6 +398,95 @@ class _Header extends StatelessWidget {
             ),
           ),
         ),
+      ],
+    );
+  }
+}
+
+/// Shown to a suspended user.
+class _SuspendedBanner extends StatelessWidget {
+  const _SuspendedBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: AppColors.errorTint, borderRadius: BorderRadius.circular(12)),
+      child: Row(
+        children: [
+          Icon(Icons.block, size: 18, color: AppColors.errorText),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(ContentProvider.suspendedMessage,
+                style: TextStyle(fontSize: 12, color: AppColors.ink)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Admin announcements (Admin > Manage > Announcements). Closing one hides
+/// it on this phone.
+class _Announcements extends StatefulWidget {
+  const _Announcements();
+
+  @override
+  State<_Announcements> createState() => _AnnouncementsState();
+}
+
+class _AnnouncementsState extends State<_Announcements> {
+  static const _key = 'dismissedAnnouncements';
+  Set<String> _dismissed = {};
+
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((prefs) {
+      if (mounted) setState(() => _dismissed = {...?prefs.getStringList(_key)});
+    });
+  }
+
+  Future<void> _dismiss(String id) async {
+    setState(() => _dismissed = {..._dismissed, id});
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_key, _dismissed.toList());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final list = context
+        .watch<ContentProvider>()
+        .announcements
+        .where((a) => !_dismissed.contains(a.id))
+        .toList();
+    return Column(
+      children: [
+        for (final a in list)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
+              decoration: BoxDecoration(color: AppColors.tealTint, borderRadius: BorderRadius.circular(12)),
+              child: Row(
+                children: [
+                  Icon(Icons.campaign_outlined, size: 20, color: AppColors.teal),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Text(a.text, style: TextStyle(color: AppColors.ink, height: 1.35)),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Close',
+                    icon: Icon(Icons.close, size: 18, color: AppColors.muted),
+                    onPressed: () => _dismiss(a.id),
+                  ),
+                ],
+              ),
+            ),
+          ),
       ],
     );
   }

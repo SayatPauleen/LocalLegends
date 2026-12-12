@@ -21,6 +21,91 @@ service cloud.firestore {
       allow list, write: if false;
     }
 
+    // A suspended user (suspensions/{uid}, set by an admin) can still
+    // read everything but can't post stories, photos, places or
+    // collections.
+    function canPost() {
+      return request.auth != null
+        && !exists(/databases/$(database)/documents/suspensions/$(request.auth.uid));
+    }
+
+    // An admin approves a post: only the review fields change.
+    function adminApproves() {
+      return isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['status', 'reviewedBy', 'reviewedAt'])
+        && request.resource.data.status == 'approved'
+        && request.resource.data.reviewedBy == request.auth.uid
+        && request.resource.data.reviewedAt == request.time;
+    }
+
+    match /suspensions/{uid} {
+      allow get: if request.auth != null && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['by', 'reason', 'at'])
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.at == request.time
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() <= 200;
+      allow delete: if isAdmin();
+    }
+
+    // Users report a story, collection photo or suggested place. The id is
+    // {kind}_{targetId}_{uid}, so each user reports a thing once (writing
+    // it again is an update, which is not allowed). Only admins read them.
+    match /reports/{reportId} {
+      allow read, delete: if isAdmin();
+      allow create: if request.auth != null
+        && reportId == request.resource.data.kind + '_' + request.resource.data.targetId
+                       + '_' + request.auth.uid
+        && request.resource.data.keys().hasOnly(
+             ['kind', 'targetId', 'collectionId', 'targetOwner', 'reason', 'note', 'reportedBy',
+              'createdAt'])
+        && request.resource.data.kind in ['story', 'entry', 'place']
+        && request.resource.data.reason in ['spam', 'offensive', 'wrong', 'other']
+        && request.resource.data.targetId is string
+        && request.resource.data.note is string
+        && request.resource.data.note.size() <= 300
+        && request.resource.data.reportedBy == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow update: if false;
+    }
+
+    // Messages admins show on everyone's Home screen.
+    match /announcements/{id} {
+      allow read: if request.auth != null;
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['text', 'active', 'createdBy', 'createdAt'])
+        && request.resource.data.text is string
+        && request.resource.data.text.size() >= 1
+        && request.resource.data.text.size() <= 200
+        && request.resource.data.active == true
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active']);
+      allow delete: if isAdmin();
+    }
+
+    // Missions' words and points, and the Mystery clues, as admins changed
+    // them (appConfig/content). Everyone reads; only admins write.
+    match /appConfig/{doc} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }
+
+    // What admins did and when. Written with each admin change; never
+    // changed or deleted.
+    match /adminLog/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['by', 'action', 'target', 'detail', 'at'])
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.at == request.time;
+      allow update, delete: if false;
+    }
+
     // Username -> { uid, email }. Must be readable BEFORE log-in so the app
     // can find the email for a username. Single GETs only, no listing.
     match /usernames/{username} {
@@ -54,10 +139,25 @@ service cloud.firestore {
       }
     }
 
-    // Story-based reviews (F-03). Everyone logged in can read them.
+    // Story-based reviews (F-03). A new story is 'pending' until an admin
+    // approves it; until then only its author and admins can read it.
+    // Stories from before the review have no status: a single read still
+    // works, but lists don't include them until an admin publishes them
+    // (Admin > Overview > Publish older posts).
     match /stories/{storyId} {
-      allow read: if request.auth != null;
-      allow create: if request.auth != null
+      allow get: if request.auth != null
+        && (resource == null
+            || resource.data.status == 'approved'
+            || !('status' in resource.data)
+            || resource.data.authorUid == request.auth.uid
+            || isAdmin());
+      // The app asks for approved stories, and separately for the user's own.
+      allow list: if request.auth != null
+        && (resource.data.status == 'approved'
+            || resource.data.authorUid == request.auth.uid
+            || isAdmin());
+      allow create: if canPost()
+                    && request.resource.data.status == 'pending'
                     && request.resource.data.authorUid == request.auth.uid
                     && request.resource.data.text is string
                     && request.resource.data.text.size() >= 1
@@ -69,20 +169,17 @@ service cloud.firestore {
                     && (!('tags' in request.resource.data)
                         || (request.resource.data.tags is list
                             && request.resource.data.tags.size() <= 5));
-      allow update: if false;
+      allow update: if adminApproves();
       // The author, or an admin removing nonsense or abuse.
       allow delete: if request.auth != null
                     && (resource.data.authorUid == request.auth.uid || isAdmin());
     }
 
-    // Places shown as pins on the map.
-    // The real places of Batangas City (plan D1). Read-only for the app:
-    // change them in lib/data/sample_content_repository.dart, then open
-    // this rule for one debug run (allow write: if request.auth != null;)
-    // so the app uploads them, and lock it again.
+    // Places shown as pins on the map: the real places of Batangas City
+    // (plan D1). Admins edit, add and remove them (Admin > Manage > Places).
     match /places/{placeId} {
       allow read: if request.auth != null;
-      allow write: if false;
+      allow write: if isAdmin();
     }
 
     // Places users suggested (F-11). An admin reviews each one first
@@ -104,7 +201,7 @@ service cloud.firestore {
         && (resource.data.status == 'approved'
             || resource.data.createdBy == request.auth.uid
             || isAdmin());
-      allow create: if request.auth != null
+      allow create: if canPost()
         && placeId.matches('^sug_[A-Za-z0-9]+$')
         && request.resource.data.keys().hasOnly(
              ['name', 'category', 'blurb', 'lat', 'lng', 'createdBy', 'createdAt', 'confirmedBy',
@@ -132,30 +229,40 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['confirmedBy'])
         && request.resource.data.confirmedBy == resource.data.confirmedBy.concat([request.auth.uid]);
       // An admin approves (only the review fields change).
-      allow update: if isAdmin()
-        && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['status', 'reviewedBy', 'reviewedAt'])
-        && request.resource.data.status == 'approved'
-        && request.resource.data.reviewedBy == request.auth.uid
-        && request.resource.data.reviewedAt == request.time;
-      // An admin rejects: the suggestion is deleted.
+      allow update: if adminApproves();
+      // An admin rejects it, or makes it an official place: it is deleted.
       allow delete: if isAdmin();
     }
 
-    // Neighborhood Transformation collections (F-08).
-    // TEMPORARY until the team decides who may add photos (P13):
-    // any signed-in user can start a collection or add a year, as themselves.
+    // Neighborhood Transformation collections (F-08). Any user can start a
+    // collection or add a year, as themselves. Each year (entry) is
+    // 'pending' until an admin approves it, and only its uploader and admins
+    // see it until then. The app hides collections with no year to show.
     match /collections/{collectionId} {
       allow read: if request.auth != null;
-      allow create: if request.auth != null
+      allow create: if canPost()
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.title is string
         && request.resource.data.title.size() >= 1
         && request.resource.data.title.size() <= 80;
+      // An admin removes a new collection whose only photo was rejected.
+      allow delete: if isAdmin();
 
       match /entries/{entryId} {
-        allow read: if request.auth != null;
-        allow create: if request.auth != null
+        allow get: if request.auth != null
+          && (resource == null
+              || resource.data.status == 'approved'
+              || !('status' in resource.data)
+              || resource.data.uploadedBy == request.auth.uid
+              || isAdmin());
+        allow list: if request.auth != null
+          && (resource.data.status == 'approved'
+              || resource.data.uploadedBy == request.auth.uid
+              || isAdmin());
+        allow update: if adminApproves();
+        allow delete: if isAdmin();
+        allow create: if canPost()
+          && request.resource.data.status == 'pending'
           && request.resource.data.uploadedBy == request.auth.uid
           && request.resource.data.year is int
           && request.resource.data.year >= 1800
@@ -179,18 +286,13 @@ service cloud.firestore {
             || isAdmin());
       // The app loads photos one by one; only admins list them (review).
       allow list: if isAdmin();
-      allow create: if request.auth != null
+      allow create: if canPost()
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.data is bytes
         && request.resource.data.data.size() <= 700 * 1024
         && request.resource.data.status == 'pending';
-      // Only an admin approves, and only the review fields change.
-      allow update: if isAdmin()
-        && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['status', 'reviewedBy', 'reviewedAt'])
-        && request.resource.data.status == 'approved'
-        && request.resource.data.reviewedBy == request.auth.uid
-        && request.resource.data.reviewedAt == request.time;
+      // An admin approves it together with its story or collection photo.
+      allow update: if adminApproves();
       // The owner, or an admin removing it.
       allow delete: if request.auth != null
         && (resource.data.ownerUid == request.auth.uid || isAdmin());

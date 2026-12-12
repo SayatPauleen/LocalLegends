@@ -11,6 +11,8 @@ import '../widgets/reward_dialog.dart';
 import '../widgets/story_photos.dart';
 import 'place_detail_screen.dart';
 import 'user_profile_screen.dart';
+import '../models/admin_models.dart';
+import '../widgets/review_widgets.dart';
 
 /// The full story: text, who they met, what makes the place special,
 /// and buttons to support or open the place.
@@ -47,7 +49,24 @@ class StoryDetailScreen extends StatelessWidget {
     final isMine = story.authorUid != null && story.authorUid == content.uid;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Story')),
+      appBar: AppBar(
+        title: const Text('Story'),
+        actions: [
+          // Anyone can report a published story by someone else.
+          if (!isMine && story.authorUid != null && !story.pendingReview)
+            IconButton(
+              tooltip: 'Report story',
+              icon: const Icon(Icons.flag_outlined),
+              onPressed: () => showReportDialog(
+                context,
+                kind: ReportKind.story,
+                targetId: story.id,
+                what: 'story',
+                targetOwner: story.authorUid,
+              ),
+            ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
@@ -102,6 +121,17 @@ class StoryDetailScreen extends StatelessWidget {
               ],
             ),
           ),
+          if (story.pendingReview) ...[
+            const SizedBox(height: 14),
+            Row(children: [
+              const InReviewChip(),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text('Only you can see this story until an admin approves it.',
+                    style: TextStyle(fontSize: 12, color: AppColors.muted)),
+              ),
+            ]),
+          ],
           if (story.photoIds.isNotEmpty) ...[
             const SizedBox(height: 18),
             StoryPhotos(photoIds: story.photoIds, height: 220),

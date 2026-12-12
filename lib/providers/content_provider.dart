@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../data/activity_store.dart';
 import '../data/sample_content_repository.dart';
 import '../data/sample_dashboard_repository.dart';
+import '../models/admin_models.dart';
 import '../models/app_models.dart';
 import '../models/dashboard_models.dart';
 import 'dart:async';
@@ -119,10 +120,18 @@ class ContentProvider extends ChangeNotifier {
     if (uid == _uid) return;
     _uid = uid;
     _resetUserState();
+    // Not in _resetUserState: loading the activity must not clear it.
+    _suspended = false;
     _placesSub?.cancel();
     _placesSub = null;
     _suggestedSub?.cancel();
     _suggestedSub = null;
+    _configSub?.cancel();
+    _configSub = null;
+    _announcementsSub?.cancel();
+    _announcementsSub = null;
+    _config = AppConfig.empty;
+    _announcements = const [];
     _stopWatchingOnline();
     if (uid == null) {
       _places = const [];
@@ -137,13 +146,27 @@ class ContentProvider extends ChangeNotifier {
         },
         onError: (e) => debugPrint('Suggested places sync failed: $e'),
       );
+      // Missions and clues as admins changed them, and announcements.
+      _configSub = _store.watchConfig().listen(
+        (config) {
+          _config = config;
+          notifyListeners();
+        },
+        onError: (e) => debugPrint('App config sync failed: $e'),
+      );
+      _announcementsSub = _store.watchAnnouncements().listen(
+        (list) {
+          _announcements = list;
+          notifyListeners();
+        },
+        onError: (e) => debugPrint('Announcements sync failed: $e'),
+      );
       // Load this user's saved activity and the community stories.
       _loading = true;
       Future.microtask(() => _load(uid));
       _placesSub = _store.watchPlaces().listen(
         (list) {
           _places = list;
-          _uploadPlacesIfOutdated(list);
           notifyListeners();
         },
         onError: (e) => debugPrint('Places sync failed: $e'),
@@ -163,10 +186,11 @@ class ContentProvider extends ChangeNotifier {
     notifyListeners();
     // Separate from the activity: if collections fail, points still load.
     _loadCollections();
+    _loadSuspension(uid);
     try {
       final results = await Future.wait([
         _store.loadActivity(uid),
-        _store.loadStories(),
+        _store.loadStories(uid: uid),
       ]);
       if (uid != _uid) return; // logged out or switched user meanwhile
       _applyActivity(results[0] as Map<String, dynamic>);
@@ -194,7 +218,12 @@ class ContentProvider extends ChangeNotifier {
       // Suggested places may load after the stories, and were never samples.
       if (isSuggestedPlaceId(s.placeId)) return true;
       final p = placeById(s.placeId);
-      return p != null && p.name == s.placeName;
+      if (p == null) return false;
+      // Only stories from before the real places (plan D1) can point to an
+      // id that now has another place's name. Later stories keep showing
+      // when an admin renames their place.
+      final created = s.createdAt;
+      return p.name == s.placeName || (created != null && !created.isBefore(realPlacesSince));
     }
 
     final old = stories.where((s) => !current(s)).toList();
@@ -208,6 +237,9 @@ class ContentProvider extends ChangeNotifier {
     }
     return stories.where(current).toList();
   }
+
+  /// When the real places replaced the samples (plan D1).
+  static final realPlacesSince = DateTime(2026, 12, 12);
 
   void _resetUserState() {
     _publicSaved = null;
@@ -275,7 +307,83 @@ class ContentProvider extends ChangeNotifier {
 
   /// Years users added to the built-in collections, by collection id.
   Map<String, List<TimelineEntry>> _builtInEntries = const {};
-  List<MissionClue> get missionClues => _seed.missionClues;
+  /// The Mystery Mission clues: an admin's list, or the ones in the code.
+  List<MissionClue> get missionClues => _config.clues ?? _seed.missionClues;
+
+  // Admin changes to missions and clues (appConfig/content), live.
+  AppConfig _config = AppConfig.empty;
+  StreamSubscription<AppConfig>? _configSub;
+  AppConfig get config => _config;
+
+  /// The missions as in the code, with the words and points an admin
+  /// changed. What each mission asks you to do stays the same.
+  List<Mission> get missionDefinitions => [
+        for (final m in _repo.missions())
+          if (_config.missions[m.id] case final o?)
+            Mission(
+              id: m.id,
+              title: o.title,
+              detail: o.detail,
+              points: o.points,
+              period: m.period,
+              goal: m.goal,
+            )
+          else
+            m,
+      ];
+
+  /// Announcements that are on, newest first (shown on Home).
+  List<Announcement> get announcements => _announcements;
+  List<Announcement> _announcements = const [];
+  StreamSubscription<List<Announcement>>? _announcementsSub;
+
+  // ---------------------------------------------------------------- suspended
+
+  bool _suspended = false;
+
+  /// True when an admin suspended this user: they can browse, but not
+  /// post stories, photos or places (the rules check it too).
+  bool get isSuspended => _suspended;
+
+  static const suspendedMessage =
+      'Your account is suspended, so you can\'t post for now. You can still browse.';
+
+  Future<void> _loadSuspension(String uid) async {
+    try {
+      final suspended = await _store.isSuspended(uid);
+      if (uid != _uid || suspended == _suspended) return;
+      _suspended = suspended;
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Could not check suspension: $e');
+    }
+  }
+
+  // ------------------------------------------------------------------ report
+
+  /// Sends a report to the admins. Throws [AlreadyReportedException] when
+  /// this user already reported it.
+  Future<void> report({
+    required ReportKind kind,
+    required String targetId,
+    required ReportReason reason,
+    String note = '',
+    String? collectionId,
+    String? targetOwner,
+  }) async {
+    final uid = _uid;
+    if (uid == null) throw StateError('Log in first.');
+    await _store.submitReport(Report(
+      id: Report.idFor(kind, targetId, uid),
+      kind: kind,
+      targetId: targetId,
+      collectionId: collectionId,
+      targetOwner: targetOwner,
+      reason: reason,
+      note: note.trim(),
+      reportedBy: uid,
+    ));
+  }
 
   List<Place> _places = const [];
   StreamSubscription<List<Place>>? _placesSub;
@@ -352,6 +460,7 @@ class ContentProvider extends ChangeNotifier {
   }) async {
     final uid = _uid;
     if (uid == null) throw StateError('Log in first.');
+    if (_suspended) throw ArgumentError(suspendedMessage);
     final text = caption.trim();
     if (text.isEmpty || text.length > maxCaptionLength) {
       throw ArgumentError('A caption needs 1 to $maxCaptionLength characters.');
@@ -389,9 +498,9 @@ class ContentProvider extends ChangeNotifier {
   Future<void> _loadCollections() async {
     final uid = _uid;
     try {
-      final list = await _store.loadCollections();
+      final list = await _store.loadCollections(uid: uid);
       final builtIn = {
-        for (final c in _repo.collections()) c.id: await _store.loadEntries(c.id),
+        for (final c in _repo.collections()) c.id: await _store.loadEntries(c.id, uid: uid),
       };
       if (uid != _uid) return; // logged out meanwhile
       _collections = list;
@@ -473,6 +582,7 @@ class ContentProvider extends ChangeNotifier {
   }) async {
     final uid = _uid;
     if (uid == null) throw StateError('Log in first.');
+    if (_suspended) throw ArgumentError(suspendedMessage);
     final body = text.trim();
     if (body.isEmpty || body.length > maxStoryLength) {
       throw ArgumentError('A story needs 1 to $maxStoryLength characters.');
@@ -734,6 +844,7 @@ class ContentProvider extends ChangeNotifier {
   }) async {
     final uid = _uid;
     if (uid == null) throw const SuggestPlaceException('Log in to suggest a place.');
+    if (_suspended) throw const SuggestPlaceException(suspendedMessage);
     final cleanName = name.trim();
     final cleanBlurb = blurb.trim();
     if (cleanName.length < 2 || cleanName.length > 60) {
@@ -813,7 +924,7 @@ class ContentProvider extends ChangeNotifier {
   List<Mission> get missions {
     _rollPeriods();
     return [
-      for (final m in _repo.missions())
+      for (final m in missionDefinitions)
         Mission(
           id: m.id,
           title: m.title,
@@ -829,7 +940,7 @@ class ContentProvider extends ChangeNotifier {
   int get weeklyMissionsDone =>
       missions.where((m) => m.period == MissionPeriod.weekly && m.isComplete).length;
   int get weeklyMissionGoal =>
-      _repo.missions().where((m) => m.period == MissionPeriod.weekly).length;
+      missionDefinitions.where((m) => m.period == MissionPeriod.weekly).length;
   int get dailyMissionsDone =>
       missions.where((m) => m.period == MissionPeriod.daily && m.isComplete).length;
 
@@ -837,7 +948,7 @@ class ContentProvider extends ChangeNotifier {
   List<MissionReward> _progress(String missionId) {
     _rollPeriods();
     Mission? def;
-    for (final m in _repo.missions()) {
+    for (final m in missionDefinitions) {
       if (m.id == missionId) def = m;
     }
     if (def == null) return const [];
@@ -1178,12 +1289,14 @@ class ContentProvider extends ChangeNotifier {
   }
 
   /// Uploads the places in SampleContentRepository to Firestore, replacing
-  /// whatever is there (plan D1). Runs by itself once in a debug run
-  /// (`flutter run`) when the two lists differ; after that, the `places`
-  /// rule is locked and Firestore keeps the list.
+  /// whatever is there (plan D1). Only an admin can, from Admin > Manage >
+  /// Places, and the button shows only while Firestore has no places (a new
+  /// Firebase project). After that, admins edit the places in the app, so
+  /// the code's list never overwrites their changes.
   Future<void> uploadPlaces() => _store.replacePlaces(_repo.places());
 
-  bool _uploadTried = false;
+  /// True while Firestore has no places and the app shows the code's list.
+  bool get placesFromCode => _places.isEmpty;
 
   /// True when Firestore's places differ from the list in the code.
   bool placesDifferFromCode(List<Place> stored) {
@@ -1204,14 +1317,6 @@ class ContentProvider extends ChangeNotifier {
     return false;
   }
 
-  void _uploadPlacesIfOutdated(List<Place> stored) {
-    if (!kDebugMode || _uploadTried || !placesDifferFromCode(stored)) return;
-    _uploadTried = true;
-    uploadPlaces().then(
-      (_) => debugPrint('Places uploaded to Firestore (${_repo.places().length}).'),
-      onError: (Object e) => debugPrint('Could not upload places: $e'),
-    );
-  }
 }
 
 /// Why a suggested place was not saved, in words for the user.
