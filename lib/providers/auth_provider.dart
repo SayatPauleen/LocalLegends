@@ -87,6 +87,15 @@ class AuthProvider extends ChangeNotifier {
     });
   }
 
+  /// Change password. Returns false and sets [errorMessage] if it failed,
+  /// for example "Your current password is incorrect."
+  Future<bool> changePassword(String currentPassword, String newPassword) {
+    return _run(() => _service.changePassword(
+          currentPassword: currentPassword,
+          newPassword: newPassword,
+        ));
+  }
+
   Future<void> signOut() => _service.signOut();
 
   Future<bool> _run(Future<void> Function() action) async {

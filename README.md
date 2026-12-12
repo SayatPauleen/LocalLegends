@@ -6,7 +6,7 @@ A community app for discovering, supporting and telling the stories of the hidde
 
 | ID | Feature |
 |---|---|
-| F-01 | Sign up and log in with a username or email (Firebase Authentication) |
+| F-01 | Sign up and log in with a username or email, forgot password, change password (Firebase Authentication) |
 | F-02 | Home: hidden gems near you, search and category filters |
 | F-03 | Explore map, nearby places and directions |
 | F-04 | Place page and Support (favorite) |

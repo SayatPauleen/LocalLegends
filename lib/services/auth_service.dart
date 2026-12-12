@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 
 /// Thrown for username problems Firebase Auth itself doesn't know about.
 class UsernameException implements Exception {
@@ -10,13 +11,20 @@ class UsernameException implements Exception {
   String toString() => message;
 }
 
+/// Change password: the current password the user typed is wrong.
+class CurrentPasswordException extends UsernameException {
+  const CurrentPasswordException() : super('Your current password is incorrect.');
+}
+
 /// Thin wrapper around Firebase Authentication (black-box reuse).
 ///
 /// Users log in with their USERNAME or their EMAIL.
 /// Firebase Auth only signs in with email, so for usernames Firestore
 /// keeps a lookup:
 ///   usernames/{username} -> { uid, email }
-///   users/{uid}          -> { username, displayName, email, createdAt }
+///   users/{uid}          -> { username, displayName, createdAt }
+/// The email is not kept in users/{uid}, because every logged-in user can
+/// read that document.
 class AuthService {
   AuthService({FirebaseAuth? auth, FirebaseFirestore? db})
       : _auth = auth ?? FirebaseAuth.instance,
@@ -65,7 +73,16 @@ class AuthService {
 
   Future<String?> fetchUsername(String uid) async {
     final doc = await _db.collection('users').doc(uid).get();
-    return doc.data()?['username'] as String?;
+    final data = doc.data();
+    if (data != null && data.containsKey('email')) {
+      // Accounts made before this change kept the email here, where other
+      // users could read it. Remove it; the app never reads it.
+      doc.reference.update({'email': FieldValue.delete()}).then(
+            (_) {},
+            onError: (Object e) => debugPrint('Could not remove old email: $e'),
+          );
+    }
+    return data?['username'] as String?;
   }
 
   Future<void> signUp({
@@ -95,7 +112,6 @@ class AuthService {
         tx.set(_db.collection('users').doc(user.uid), {
           'username': handle,
           'displayName': name.trim(),
-          'email': email.trim(),
           'createdAt': FieldValue.serverTimestamp(),
         });
       });
@@ -132,6 +148,29 @@ class AuthService {
         .set({'displayName': clean}, SetOptions(merge: true));
     await user.updateDisplayName(clean);
     await user.reload();
+  }
+
+  /// Change password (Profile > Change password). Firebase asks for a
+  /// recent log-in before a password change, so the user is signed in
+  /// again with [currentPassword] first.
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final user = _auth.currentUser;
+    final email = user?.email;
+    if (user == null || email == null) throw FirebaseAuthException(code: 'user-not-found');
+    try {
+      await user.reauthenticateWithCredential(
+        EmailAuthProvider.credential(email: email, password: currentPassword),
+      );
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'wrong-password' || e.code == 'invalid-credential') {
+        throw const CurrentPasswordException();
+      }
+      rethrow;
+    }
+    await user.updatePassword(newPassword);
   }
 
   Future<void> signOut() => _auth.signOut();

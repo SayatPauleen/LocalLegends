@@ -8,6 +8,7 @@ import '../providers/content_provider.dart';
 import '../services/photo_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/badge_grid.dart';
+import '../widgets/change_password_dialog.dart';
 import '../widgets/edit_profile_dialog.dart';
 import '../widgets/place_tile.dart';
 import '../widgets/story_card.dart';
@@ -17,7 +18,7 @@ import 'support_tracker_screen.dart';
 import 'write_story_screen.dart';
 
 /// Profile tab: who you are, your stories, drafts, supported places,
-/// and Settings (Preferences, Privacy, Terms and Conditions, Log out).
+/// and Settings (Preferences, Privacy, Change password, Terms and Conditions, Log out).
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
@@ -183,6 +184,11 @@ class ProfileScreen extends StatelessWidget {
               icon: Icons.shield_outlined,
               label: 'Privacy',
               onTap: () => _open(context, const PrivacyScreen()),
+            ),
+            _SettingsTile(
+              icon: Icons.lock_outline,
+              label: 'Change password',
+              onTap: () => showChangePasswordDialog(context),
             ),
             _SettingsTile(
               icon: Icons.description_outlined,
