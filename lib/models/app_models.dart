@@ -14,6 +14,7 @@ class Place {
     this.suggestedBy,
     this.suggestedAt,
     this.confirmedBy = const [],
+    this.pendingReview = false,
   });
 
   final String id;
@@ -29,6 +30,10 @@ class Place {
   /// places the team added.
   final String? suggestedBy;
   final DateTime? suggestedAt;
+
+  /// True while an admin hasn't approved this suggested place yet. Until
+  /// then only the user who suggested it (and admins) can see it.
+  final bool pendingReview;
 
   /// Uids of other users who checked in at this suggested place.
   final List<String> confirmedBy;
@@ -54,6 +59,7 @@ class Place {
         suggestedBy: suggestedBy,
         suggestedAt: suggestedAt,
         confirmedBy: confirmedBy.contains(uid) ? confirmedBy : [...confirmedBy, uid],
+        pendingReview: pendingReview,
       );
 }
 

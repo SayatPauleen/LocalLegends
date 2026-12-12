@@ -13,7 +13,7 @@ import '../theme/app_theme.dart';
 import 'place_detail_screen.dart';
 
 /// "Suggest a place" (F-11): a user adds a hidden gem that isn't in the app
-/// yet. It shows for everyone right away, marked "New", until
+/// yet. Once an admin approves it, it shows for everyone, marked "New", until
 /// [Place.confirmationsNeeded] other users check in there.
 class SuggestPlaceScreen extends StatefulWidget {
   const SuggestPlaceScreen({super.key, this.initialName = ''});
@@ -115,7 +115,7 @@ class _SuggestPlaceScreenState extends State<SuggestPlaceScreen> {
       final messenger = ScaffoldMessenger.of(context);
       Navigator.of(context).pop();
       messenger.showSnackBar(SnackBar(
-        content: Text('Thanks! ${saved.name} is on the map, marked New.'),
+        content: Text('Thanks! An admin will check ${saved.name}, then it shows for everyone.'),
       ));
     } on SuggestPlaceException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -168,7 +168,7 @@ class _SuggestPlaceScreenState extends State<SuggestPlaceScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                'It shows for everyone right away, marked New. When '
+                'An admin checks it first, then it shows for everyone, marked New. When '
                 '${Place.confirmationsNeeded} other people check in there, it becomes a regular place.',
                 style: TextStyle(color: AppColors.muted, height: 1.4),
               ),

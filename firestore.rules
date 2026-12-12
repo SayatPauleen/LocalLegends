@@ -8,6 +8,19 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // Admins (admin interface): a document admins/{uid}, added by the team
+    // in the Firebase console only. Nobody can make themselves an admin
+    // from the app, because nothing in the app may write admins/.
+    function isAdmin() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    match /admins/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow list, write: if false;
+    }
+
     // Username -> { uid, email }. Must be readable BEFORE log-in so the app
     // can find the email for a username. Single GETs only, no listing.
     match /usernames/{username} {
@@ -57,8 +70,9 @@ service cloud.firestore {
                         || (request.resource.data.tags is list
                             && request.resource.data.tags.size() <= 5));
       allow update: if false;
+      // The author, or an admin removing nonsense or abuse.
       allow delete: if request.auth != null
-                    && resource.data.authorUid == request.auth.uid;
+                    && (resource.data.authorUid == request.auth.uid || isAdmin());
     }
 
     // Places shown as pins on the map.
@@ -71,15 +85,31 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // Places users suggested (F-11). Shown to everyone marked "New" until
-    // two other users check in there. The team removes fake or repeated
-    // ones in the Firebase console (the console is not bound by rules).
+    // Places users suggested (F-11). An admin reviews each one first
+    // (status 'pending' -> 'approved', or deleted). Until then only the
+    // user who suggested it and admins can read it. Approved ones show
+    // for everyone, marked "New" until two other users check in there.
+    // Suggestions from before the review have no status and count as
+    // approved here; the admin screen lists them to approve once.
     match /suggestedPlaces/{placeId} {
-      allow read: if request.auth != null;
+      allow get: if request.auth != null
+        && (resource == null
+            || resource.data.status == 'approved'
+            || !('status' in resource.data)
+            || resource.data.createdBy == request.auth.uid
+            || isAdmin());
+      // A list must ask only for approved ones or the user's own (the app
+      // runs those two queries); admins may list all.
+      allow list: if request.auth != null
+        && (resource.data.status == 'approved'
+            || resource.data.createdBy == request.auth.uid
+            || isAdmin());
       allow create: if request.auth != null
         && placeId.matches('^sug_[A-Za-z0-9]+$')
         && request.resource.data.keys().hasOnly(
-             ['name', 'category', 'blurb', 'lat', 'lng', 'createdBy', 'createdAt', 'confirmedBy'])
+             ['name', 'category', 'blurb', 'lat', 'lng', 'createdBy', 'createdAt', 'confirmedBy',
+              'status'])
+        && request.resource.data.status == 'pending'
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.createdAt == request.time
         && request.resource.data.name is string
@@ -101,7 +131,15 @@ service cloud.firestore {
         && !(request.auth.uid in resource.data.confirmedBy)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['confirmedBy'])
         && request.resource.data.confirmedBy == resource.data.confirmedBy.concat([request.auth.uid]);
-      allow delete: if false;
+      // An admin approves (only the review fields change).
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['status', 'reviewedBy', 'reviewedAt'])
+        && request.resource.data.status == 'approved'
+        && request.resource.data.reviewedBy == request.auth.uid
+        && request.resource.data.reviewedAt == request.time;
+      // An admin rejects: the suggestion is deleted.
+      allow delete: if isAdmin();
     }
 
     // Neighborhood Transformation collections (F-08).
@@ -129,14 +167,33 @@ service cloud.firestore {
 
     // Photos saved as bytes by PhotoService (Collections and stories).
     // A Firestore document is at most 1 MB; the app keeps photos under 700 KB.
+    // Every new photo is 'pending' until an admin approves it; until then
+    // only its owner and admins can read it. Photos from before the review
+    // have no status and count as approved.
     match /photos/{photoId} {
-      allow read: if request.auth != null;
+      allow get: if request.auth != null
+        && (resource == null
+            || resource.data.status == 'approved'
+            || !('status' in resource.data)
+            || resource.data.ownerUid == request.auth.uid
+            || isAdmin());
+      // The app loads photos one by one; only admins list them (review).
+      allow list: if isAdmin();
       allow create: if request.auth != null
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.data is bytes
-        && request.resource.data.data.size() <= 700 * 1024;
+        && request.resource.data.data.size() <= 700 * 1024
+        && request.resource.data.status == 'pending';
+      // Only an admin approves, and only the review fields change.
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['status', 'reviewedBy', 'reviewedAt'])
+        && request.resource.data.status == 'approved'
+        && request.resource.data.reviewedBy == request.auth.uid
+        && request.resource.data.reviewedAt == request.time;
+      // The owner, or an admin removing it.
       allow delete: if request.auth != null
-        && resource.data.ownerUid == request.auth.uid;
+        && (resource.data.ownerUid == request.auth.uid || isAdmin());
     }
   }
 }

@@ -41,8 +41,9 @@ abstract class ActivityStore {
   Stream<bool> watchOnline();
 
   /// Live list of places that users suggested (F-11), from the
-  /// `suggestedPlaces` collection.
-  Stream<List<Place>> watchSuggestedPlaces();
+  /// `suggestedPlaces` collection: the ones an admin approved, plus the
+  /// ones [uid] suggested that are still waiting for review.
+  Stream<List<Place>> watchSuggestedPlaces(String uid);
 
   /// Saves a place a user suggested and returns it with its id
   /// (starting with [suggestedPlaceIdPrefix]).
@@ -201,11 +202,24 @@ class FirestoreActivityStore implements ActivityStore {
       .snapshots()
       .map((snap) => [for (final d in snap.docs) placeFromMap(d.id, d.data())]);
 
+  /// Two queries, because the rules only let a user read approved
+  /// suggestions and their own (a query must match what the rules allow).
   @override
-  Stream<List<Place>> watchSuggestedPlaces() => _db
-      .collection('suggestedPlaces')
-      .snapshots()
-      .map((snap) => [for (final d in snap.docs) suggestedPlaceFromMap(d.id, d.data())]);
+  Stream<List<Place>> watchSuggestedPlaces(String uid) {
+    final col = _db.collection('suggestedPlaces');
+    return _latestOfBoth(
+      col.where('status', isEqualTo: 'approved').snapshots(),
+      col.where('createdBy', isEqualTo: uid).snapshots(),
+    ).map((pair) {
+      final byId = <String, Place>{};
+      for (final snap in [pair.$1, pair.$2]) {
+        for (final d in snap.docs) {
+          byId[d.id] = suggestedPlaceFromMap(d.id, d.data());
+        }
+      }
+      return byId.values.toList();
+    });
+  }
 
   @override
   Future<Place> suggestPlace(Place place) async {
@@ -217,11 +231,14 @@ class FirestoreActivityStore implements ActivityStore {
       'createdBy': place.suggestedBy,
       'createdAt': FieldValue.serverTimestamp(),
       'confirmedBy': <String>[],
+      // Hidden from others until an admin approves it (admin interface).
+      'status': 'pending',
     });
     return suggestedPlaceFromMap(ref.id, {
       ...placeToMap(place),
       'createdBy': place.suggestedBy,
       'confirmedBy': <String>[],
+      'status': 'pending',
     }, createdAt: place.suggestedAt);
   }
 
@@ -407,11 +424,29 @@ class MemoryActivityStore implements ActivityStore {
   final List<Place> suggested = [];
   final _suggestedChanges = StreamController<List<Place>>.broadcast();
 
+  /// Like the rules: approved suggestions, plus [uid]'s own pending ones.
   @override
-  Stream<List<Place>> watchSuggestedPlaces() async* {
-    yield List.of(suggested);
-    yield* _suggestedChanges.stream;
+  Stream<List<Place>> watchSuggestedPlaces(String uid) async* {
+    List<Place> visible(List<Place> all) =>
+        [for (final p in all) if (!p.pendingReview || p.suggestedBy == uid) p];
+    yield visible(suggested);
+    yield* _suggestedChanges.stream.map(visible);
   }
+
+  /// What an admin's approve or reject does (see MemoryAdminStore).
+  void reviewSuggestion(String placeId, {required bool approve}) {
+    final i = suggested.indexWhere((p) => p.id == placeId);
+    if (i < 0) throw StateError('No suggested place $placeId');
+    if (approve) {
+      suggested[i] = copyPlace(suggested[i], pendingReview: false);
+    } else {
+      suggested.removeAt(i);
+    }
+    _suggestedChanges.add(List.of(suggested));
+  }
+
+  /// Removes a story, as an admin can (see MemoryAdminStore).
+  void removeStory(String storyId) => _stories.removeWhere((s) => s.id == storyId);
 
   @override
   Future<Place> suggestPlace(Place place) async {
@@ -426,6 +461,7 @@ class MemoryActivityStore implements ActivityStore {
       lng: place.lng,
       suggestedBy: place.suggestedBy,
       suggestedAt: place.suggestedAt,
+      pendingReview: true,
     );
     suggested.add(saved);
     _suggestedChanges.add(List.of(suggested));
@@ -644,7 +680,58 @@ Place suggestedPlaceFromMap(String id, Map<String, dynamic> m, {DateTime? create
     confirmedBy: [
       for (final u in m['confirmedBy'] as List? ?? const []) if (u is String) u,
     ],
+    // Suggestions from before the admin review have no status: approved.
+    pendingReview: m['status'] == 'pending',
   );
+}
+
+/// [p] with a new review state.
+Place copyPlace(Place p, {required bool pendingReview}) => Place(
+      id: p.id,
+      name: p.name,
+      category: p.category,
+      distanceKm: p.distanceKm,
+      storyCount: p.storyCount,
+      blurb: p.blurb,
+      lat: p.lat,
+      lng: p.lng,
+      suggestedBy: p.suggestedBy,
+      suggestedAt: p.suggestedAt,
+      confirmedBy: p.confirmedBy,
+      pendingReview: pendingReview,
+    );
+
+/// Emits both streams' latest values once each has sent one.
+Stream<(A, B)> _latestOfBoth<A, B>(Stream<A> a, Stream<B> b) {
+  late StreamController<(A, B)> out;
+  StreamSubscription<A>? subA;
+  StreamSubscription<B>? subB;
+  A? lastA;
+  B? lastB;
+  var hasA = false, hasB = false;
+  void emit() {
+    if (hasA && hasB) out.add((lastA as A, lastB as B));
+  }
+
+  out = StreamController<(A, B)>(
+    onListen: () {
+      subA = a.listen((v) {
+        lastA = v;
+        hasA = true;
+        emit();
+      }, onError: out.addError);
+      subB = b.listen((v) {
+        lastB = v;
+        hasB = true;
+        emit();
+      }, onError: out.addError);
+    },
+    onCancel: () async {
+      await subA?.cancel();
+      await subB?.cancel();
+    },
+  );
+  return out.stream;
 }
 
 Story storyFromMap(String id, Map<String, dynamic> m) {

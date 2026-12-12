@@ -43,17 +43,24 @@ void main() {
     now = DateTime(2026, 12, 12, 10);
   });
 
-  test('a suggested place shows at once, marked New, for everyone', () async {
+  test('a suggested place waits for an admin, then shows for everyone, marked New', () async {
     final a = await loggedIn('u1');
     final saved = await suggest(a);
 
     expect(saved.id, startsWith(suggestedPlaceIdPrefix));
     expect(saved.isNew, isTrue);
+    expect(saved.pendingReview, isTrue);
     expect(saved.suggestedBy, 'u1');
     expect(a.placeById(saved.id)?.name, "Mang Ben's Goto");
 
+    // Others don't see it until an admin approves it (admin interface).
     final b = await loggedIn('u2');
+    expect(b.placeById(saved.id), isNull);
+
+    store.reviewSuggestion(saved.id, approve: true);
+    await Future<void>.delayed(Duration.zero);
     expect(b.placeById(saved.id)?.isNew, isTrue);
+    expect(b.placeById(saved.id)?.pendingReview, isFalse);
   });
 
   test('name, reason and place in Batangas City are required', () async {
@@ -104,6 +111,8 @@ void main() {
   test('two other visitors confirm it; the suggester cannot', () async {
     final a = await loggedIn('u1');
     final saved = await suggest(a);
+    store.reviewSuggestion(saved.id, approve: true); // an admin approved it
+    await Future<void>.delayed(Duration.zero);
     const here = LatLng(lat, lng);
 
     final own = await a.visitPlace(a.placeById(saved.id)!, userLocation: here);
@@ -153,16 +162,20 @@ void main() {
     return c;
   }
 
-  testWidgets('a suggested place shows the New label', (tester) async {
+  testWidgets('a suggested place shows "In review", then the New label', (tester) async {
     final c = await loggedInForWidgets(tester, 'u1');
     final saved = await suggest(c);
-    await tester.pumpWidget(ChangeNotifierProvider.value(
-      value: c,
-      child: MaterialApp(
-        theme: buildAppTheme(),
-        home: Scaffold(body: PlaceTile(place: saved)),
-      ),
-    ));
+    Widget tile(Place p) => ChangeNotifierProvider.value(
+          value: c,
+          child: MaterialApp(
+            theme: buildAppTheme(),
+            home: Scaffold(body: PlaceTile(place: p)),
+          ),
+        );
+    await tester.pumpWidget(tile(saved));
+    expect(find.text('In review'), findsOneWidget);
+
+    await tester.pumpWidget(tile(copyPlace(saved, pendingReview: false)));
     expect(find.text('New'), findsOneWidget);
   });
 

@@ -130,7 +130,7 @@ class ContentProvider extends ChangeNotifier {
       _collections = const [];
       _builtInEntries = const {};
     } else {
-      _suggestedSub = _store.watchSuggestedPlaces().listen(
+      _suggestedSub = _store.watchSuggestedPlaces(uid).listen(
         (list) {
           _suggested = list;
           notifyListeners();
@@ -650,6 +650,12 @@ class ContentProvider extends ChangeNotifier {
   /// Another user's profile (null when it doesn't exist).
   Future<PublicProfile?> publicProfileOf(String uid) => _store.loadPublicProfile(uid);
 
+  /// Takes a story an admin deleted out of the feed at once.
+  void forgetStory(String storyId) {
+    _communityStories = _communityStories.where((s) => s.id != storyId).toList();
+    notifyListeners();
+  }
+
   /// The stories [uid] posted, newest first.
   List<Story> storiesBy(String uid) =>
       _communityStories.where((s) => s.authorUid == uid).toList();
@@ -715,7 +721,8 @@ class ContentProvider extends ChangeNotifier {
     return null;
   }
 
-  /// Saves a place the user suggested. It shows for everyone at once,
+  /// Saves a place the user suggested. Others see it once an admin approves
+  /// it (admin interface); then it is
   /// marked "New" until [Place.confirmationsNeeded] other users check in.
   /// Throws [SuggestPlaceException] with a message for the user.
   Future<Place> suggestPlace({

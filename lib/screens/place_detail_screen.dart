@@ -227,7 +227,9 @@ class _NewPlaceNote extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              yours
+              place.pendingReview
+                  ? 'You suggested this place. An admin checks it before others can see it.'
+                  : yours
                   ? 'You suggested this place. Confirmed by $n of $need visitors so far.'
                   : 'A member suggested this place. Confirmed by $n of $need visitors. '
                       'Tap "I visited" when you are there to confirm it.',

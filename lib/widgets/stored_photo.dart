@@ -74,6 +74,10 @@ class _StoredPhotoState extends State<StoredPhoto> {
           );
         }
         final bytes = snap.data;
+        final id = widget.photoId;
+        if (bytes == null && id != null && context.read<PhotoService>().isInReview(id)) {
+          return const PhotoInReview();
+        }
         if (snap.hasError || bytes == null) return _placeholder;
         return Image.memory(bytes, fit: widget.fit, gaplessPlayback: true);
       },
@@ -99,5 +103,30 @@ class EntryPhoto extends StatelessWidget {
       );
     }
     return StoredPhoto(photoId: entry.photoId, placeholder: placeholder);
+  }
+}
+
+/// Shown instead of someone else's photo that an admin hasn't approved yet.
+class PhotoInReview extends StatelessWidget {
+  const PhotoInReview({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: AppColors.cream,
+      alignment: Alignment.center,
+      padding: const EdgeInsets.all(6),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.hourglass_top, color: AppColors.muted),
+            const SizedBox(height: 4),
+            Text('Photo in review', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+          ],
+        ),
+      ),
+    );
   }
 }

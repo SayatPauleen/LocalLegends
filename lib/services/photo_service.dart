@@ -17,7 +17,8 @@ class PhotoTooLargeException implements Exception {
 /// Spark plan without Cloud Storage.
 ///
 /// Each photo is its own document:
-///   photos/{photoId}   data (bytes), ownerUid, usedFor, sizeBytes, createdAt
+///   photos/{photoId}   data (bytes), ownerUid, usedFor, sizeBytes, createdAt,
+///                      status (pending / approved; set by an admin)
 ///
 /// Other documents (collection entries, stories) only keep the photoId.
 /// That keeps lists light: a photo is downloaded only when it is shown.
@@ -70,16 +71,33 @@ class PhotoService {
       'usedFor': usedFor,
       'sizeBytes': bytes.length,
       'createdAt': FieldValue.serverTimestamp(),
+      // Others see it only after an admin approves it (admin interface).
+      'status': 'pending',
     });
     _cache[ref.id] = bytes;
     return ref.id;
   }
 
-  /// The photo's bytes, or null if it doesn't exist.
+  /// Photos the rules didn't let this user see: someone else's photo that
+  /// an admin hasn't approved yet.
+  final Set<String> _inReview = {};
+
+  /// True when [photoId] couldn't be shown because it waits for review.
+  bool isInReview(String photoId) => _inReview.contains(photoId);
+
+  /// The photo's bytes, or null if it doesn't exist or waits for review
+  /// (see [isInReview]).
   Future<Uint8List?> load(String photoId) async {
     final cached = _cache[photoId];
     if (cached != null) return cached;
-    final snap = await _db.collection('photos').doc(photoId).get();
+    final DocumentSnapshot<Map<String, dynamic>> snap;
+    try {
+      snap = await _db.collection('photos').doc(photoId).get();
+    } on FirebaseException catch (e) {
+      if (e.code != 'permission-denied') rethrow;
+      _inReview.add(photoId);
+      return null;
+    }
     final blob = snap.data()?['data'];
     if (blob is! Blob) return null;
     return _cache[photoId] = blob.bytes;

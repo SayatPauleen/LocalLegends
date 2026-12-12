@@ -60,7 +60,7 @@ class PlaceTile extends StatelessWidget {
                         ),
                         if (place.isNew) ...[
                           const SizedBox(width: 6),
-                          const NewPlaceChip(),
+                          NewPlaceChip(inReview: place.pendingReview),
                         ],
                       ],
                     ),
@@ -139,9 +139,12 @@ class _SupportButton extends StatelessWidget {
   }
 }
 
-/// "New" label on a place a user suggested that is not confirmed yet (F-11).
+/// "New" label on a place a user suggested that is not confirmed yet (F-11),
+/// or "In review" while an admin hasn't approved it (only its suggester sees it).
 class NewPlaceChip extends StatelessWidget {
-  const NewPlaceChip({super.key});
+  const NewPlaceChip({super.key, this.inReview = false});
+
+  final bool inReview;
 
   @override
   Widget build(BuildContext context) {
@@ -152,7 +155,7 @@ class NewPlaceChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
       ),
       child: Text(
-        'New',
+        inReview ? 'In review' : 'New',
         style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.teal),
       ),
     );
