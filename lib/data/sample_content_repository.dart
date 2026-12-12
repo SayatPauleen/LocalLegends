@@ -259,6 +259,38 @@ class SampleContentRepository {
           ],
         ),
         TransformationCollection(
+          id: '${builtInCollectionPrefix}plaza_mabini',
+          title: 'Plaza Mabini',
+          kind: CollectionKind.city,
+          placeId: 'p11',
+          timeline: [
+            TimelineEntry(
+              year: 1915,
+              caption: 'Plaza Mabini is inaugurated on July 25.',
+            ),
+            TimelineEntry(
+              year: 1951,
+              caption: 'The modern plaza is built, with a bust of Apolinario Mabini at its center.',
+            ),
+            TimelineEntry(
+              year: 1993,
+              caption: 'Renovated with Philippine Tourism Authority funds. '
+                  'The two old fountains run again.',
+            ),
+            TimelineEntry(
+              year: 2012,
+              caption: 'Palms, lamp posts and a fountain lead to the Mabini monument.',
+              asset: 'assets/collections/plaza_mabini_2012.jpg',
+            ),
+            TimelineEntry(
+              year: 2025,
+              caption: 'Repaved in wide curves of yellow and grey, '
+                  'with a steel pavilion beside the monument.',
+              asset: 'assets/collections/plaza_mabini_recent.jpg',
+            ),
+          ],
+        ),
+        TransformationCollection(
           id: '${builtInCollectionPrefix}port',
           title: 'Batangas Port',
           kind: CollectionKind.city,

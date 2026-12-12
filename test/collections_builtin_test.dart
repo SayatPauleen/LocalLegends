@@ -13,10 +13,11 @@ import 'package:provider/provider.dart';
 void main() {
   final builtIn = const SampleContentRepository().collections();
 
-  test('four real Batangas City collections, years in order', () {
+  test('five real Batangas City collections, years in order', () {
     expect(builtIn.map((c) => c.title), [
       'Minor Basilica of the Immaculate Conception',
       'Batangas Provincial Capitol',
+      'Plaza Mabini',
       'Batangas Port',
       'Batangas City downtown',
     ]);
@@ -68,7 +69,7 @@ void main() {
   test('old test collections saved in Firestore are hidden', () async {
     final store = MemoryActivityStore()
       ..collections = [
-        for (final title in ['Alangilan town plaza', 'Batangas City downtown', 'Plaza Mabini'])
+        for (final title in ['Alangilan town plaza', 'Batangas City downtown', 'Plaza Mabini', 'Old Market'])
           TransformationCollection(
             id: title,
             title: title,
@@ -83,9 +84,10 @@ void main() {
 
     final community =
         c.collections.where((x) => !x.id.startsWith(builtInCollectionPrefix)).map((x) => x.title);
-    expect(community, ['Plaza Mabini']);
-    // The built-in downtown is still there.
+    expect(community, ['Old Market']);
+    // The built-in ones with the same names are still there, once each.
     expect(c.collections.where((x) => x.title == 'Batangas City downtown'), hasLength(1));
+    expect(c.collections.where((x) => x.title == 'Plaza Mabini'), hasLength(1));
   });
 
   testWidgets('the collection page shows the photo credits', (tester) async {

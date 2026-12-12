@@ -265,10 +265,12 @@ class ContentProvider extends ChangeNotifier {
       ];
 
   /// Old test collections still saved in Firestore, hidden in the app
-  /// (lower case). "Batangas City downtown" is now a built-in collection.
+  /// (lower case). "Batangas City downtown" and "Plaza Mabini" are now
+  /// built-in collections.
   static const hiddenCollectionTitles = {
     'alangilan town plaza',
     'batangas city downtown',
+    'plaza mabini',
   };
 
   /// Years users added to the built-in collections, by collection id.
