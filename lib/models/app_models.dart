@@ -102,6 +102,32 @@ enum BadgeRule {
   mysteriesSolved,
   culturalCheckIns,
   points,
+  smallBusinessCheckIns,
+  allCheckIns;
+
+  /// What it counts, for the admin's badge editor.
+  String get label => switch (this) {
+        storiesShared => 'Stories shared',
+        streetFoodCheckIns => 'Street food check-ins',
+        placesSupported => 'Places supported',
+        mysteriesSolved => 'Mystery Missions solved',
+        culturalCheckIns => 'Cultural place check-ins',
+        points => 'Points',
+        smallBusinessCheckIns => 'Small business check-ins',
+        allCheckIns => 'Check-ins at any place',
+      };
+
+  /// A "how to earn it" text, e.g. "Share 3 stories".
+  String howTo(int n) => switch (this) {
+        storiesShared => n == 1 ? 'Share your first story' : 'Share $n stories',
+        streetFoodCheckIns => 'Check in at $n street food places',
+        placesSupported => 'Support $n places',
+        mysteriesSolved => n == 1 ? 'Solve a Mystery Mission' : 'Solve $n Mystery Missions',
+        culturalCheckIns => 'Check in at $n cultural places',
+        points => 'Earn $n points',
+        smallBusinessCheckIns => 'Check in at $n small businesses',
+        allCheckIns => 'Check in at $n places',
+      };
 }
 
 /// Named MissionBadge because Flutter already has a Badge widget.

@@ -820,7 +820,25 @@ AppConfig appConfigFromMap(Map<String, dynamic>? m) {
       ));
     }
   }
-  return AppConfig(missions: missions, clues: clues, customMissions: custom);
+  List<MissionBadge>? badges;
+  final rawBadges = m['badges'];
+  if (rawBadges is List) {
+    badges = [
+      for (final b in rawBadges)
+        if (b is Map && b['id'] is String && b['name'] is String && b['minimum'] is num)
+          if (BadgeRule.values.where((r) => r.name == b['rule']).firstOrNull case final rule?)
+            MissionBadge(
+              id: b['id'] as String,
+              name: b['name'] as String,
+              icon: b['icon'] as String? ?? 'misc',
+              rule: rule,
+              minimum: (b['minimum'] as num).toInt(),
+              howTo: b['howTo'] as String? ?? rule.howTo((b['minimum'] as num).toInt()),
+            ),
+    ];
+    if (badges.isEmpty) badges = null;
+  }
+  return AppConfig(missions: missions, clues: clues, customMissions: custom, badges: badges);
 }
 
 Announcement announcementFromMap(String id, Map<String, dynamic> m) => Announcement(

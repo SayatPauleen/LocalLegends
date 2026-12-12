@@ -1099,13 +1099,20 @@ class ContentProvider extends ChangeNotifier {
         return checkInsFor(GemCategory.cultural);
       case BadgeRule.points:
         return _points;
+      case BadgeRule.smallBusinessCheckIns:
+        return checkInsFor(GemCategory.smallBusiness);
+      case BadgeRule.allCheckIns:
+        return GemCategory.values.fold(0, (n, c) => n + checkInsFor(c));
     }
   }
+
+  /// The badges: as an admin edited them, or the ones in the code.
+  List<MissionBadge> get badgeDefinitions => _config.badges ?? _repo.badges();
 
   /// All badges with this user's state. A badge is unlocked if it was
   /// earned before (saved) or its rule is met right now.
   List<MissionBadge> get badges => [
-        for (final b in _repo.badges())
+        for (final b in badgeDefinitions)
           MissionBadge(
             id: b.id,
             name: b.name,
@@ -1126,7 +1133,7 @@ class ContentProvider extends ChangeNotifier {
   /// recorded yet, so it stays earned when the count drops later.
   void _recordNewBadges() {
     final nowMs = _clock().millisecondsSinceEpoch;
-    for (final b in _repo.badges()) {
+    for (final b in badgeDefinitions) {
       if (!_earnedBadges.containsKey(b.id) && _countFor(b.rule) >= b.minimum) {
         _earnedBadges[b.id] = nowMs;
       }

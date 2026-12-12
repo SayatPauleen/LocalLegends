@@ -10,6 +10,7 @@ import '../providers/admin_provider.dart';
 import '../providers/content_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/admin_widgets.dart';
+import '../widgets/badge_grid.dart';
 import '../widgets/stored_photo.dart';
 import 'story_detail_screen.dart';
 
@@ -36,6 +37,8 @@ class AdminManage extends StatelessWidget {
             const AdminPlacesScreen()),
         tile(Icons.search, 'Mystery clues', 'The clues of the Mystery Mission', const AdminCluesScreen()),
         tile(Icons.flag_outlined, 'Missions', 'Change or add missions', const AdminMissionsScreen()),
+        tile(Icons.workspace_premium_outlined, 'Badges', 'Edit, add or delete badges',
+            const AdminBadgesScreen()),
         tile(Icons.photo_library_outlined, 'Collections', 'Edit or delete published collection photos',
             const AdminCollectionsScreen()),
         tile(Icons.campaign_outlined, 'Announcements',
@@ -541,6 +544,206 @@ class AdminMissionsScreen extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+// -------------------------------------------------------------------- badges
+
+class AdminBadgesScreen extends StatelessWidget {
+  const AdminBadgesScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final content = context.watch<ContentProvider>();
+    final badges = content.badgeDefinitions;
+    final edited = content.config.badges != null;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Badges'),
+        actions: [
+          if (edited)
+            TextButton(
+              onPressed: () async {
+                if (await adminConfirm(context, 'Use the original badges?',
+                    'Your changes to the badges are undone. Badges users already earned stay earned.',
+                    'Use original')) {
+                  if (context.mounted) await _save(context, null, 'Back to the original badges.');
+                }
+              },
+              child: const Text('Use original'),
+            ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        icon: const Icon(Icons.add),
+        label: const Text('Add badge'),
+        onPressed: () => _edit(context, null),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(0, 8, 0, 96),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: Text(
+              'A badge unlocks when a user reaches a number of something the app counts. '
+              'Badges a user already earned stay earned, even if you change or delete them.',
+              style: TextStyle(color: AppColors.muted, height: 1.4),
+            ),
+          ),
+          for (final b in badges)
+            ListTile(
+              leading: CircleAvatar(
+                backgroundColor: AppColors.cream,
+                child: Icon(badgeIconFor(b.icon), color: AppColors.terracotta),
+              ),
+              title: Text(b.name),
+              subtitle: Text('${b.rule.label}: ${b.minimum} · ${b.howTo}'),
+              trailing: Icon(Icons.edit_outlined, color: AppColors.muted),
+              onTap: () => _edit(context, b),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _save(BuildContext context, List<MissionBadge>? badges, String done) {
+    final content = context.read<ContentProvider>();
+    return adminAct(
+      context,
+      () => context.read<AdminProvider>().saveConfig(
+            content.config.copyWith(badges: badges, resetBadges: badges == null),
+            what: 'badges',
+          ),
+      done,
+    );
+  }
+
+  Future<void> _edit(BuildContext context, MissionBadge? old) async {
+    final content = context.read<ContentProvider>();
+    final list = [...content.badgeDefinitions];
+    final name = TextEditingController(text: old?.name);
+    final minimum = TextEditingController(text: '${old?.minimum ?? 3}');
+    final howTo = TextEditingController(text: old?.howTo);
+    var icon = badgeIconChoices.containsKey(old?.icon) ? old!.icon : 'misc';
+    var rule = old?.rule ?? BadgeRule.allCheckIns;
+    String? error;
+    final result = await showDialog<String>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: Text(old == null ? 'Add badge' : 'Edit badge'),
+          content: SizedBox(
+            width: 420,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(controller: name, maxLength: 30, decoration: const InputDecoration(labelText: 'Name')),
+                  DropdownButtonFormField<BadgeRule>(
+                    initialValue: rule,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'What counts'),
+                    items: [
+                      for (final r in BadgeRule.values) DropdownMenuItem(value: r, child: Text(r.label)),
+                    ],
+                    onChanged: (r) => setState(() => rule = r ?? rule),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: minimum,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    decoration: const InputDecoration(labelText: 'How many to unlock'),
+                  ),
+                  TextField(
+                    controller: howTo,
+                    maxLength: 80,
+                    decoration: InputDecoration(
+                      labelText: 'How to earn it (optional)',
+                      hintText: rule.howTo(int.tryParse(minimum.text) ?? 1),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text('Icon: ${badgeIconChoices[icon]!.$2}',
+                      style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.ink)),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final e in badgeIconChoices.entries)
+                        Tooltip(
+                          message: e.value.$2,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(22),
+                            onTap: () => setState(() => icon = e.key),
+                            child: CircleAvatar(
+                              radius: 22,
+                              backgroundColor: icon == e.key ? AppColors.teal : AppColors.cream,
+                              child: Icon(e.value.$1,
+                                  color: icon == e.key ? Colors.white : AppColors.terracotta),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  if (error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(error!, style: TextStyle(color: AppColors.errorText)),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            if (old != null && list.length > 1)
+              TextButton(
+                style: TextButton.styleFrom(foregroundColor: AppColors.errorText),
+                onPressed: () => Navigator.pop(context, 'delete'),
+                child: const Text('Delete'),
+              ),
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+            TextButton(
+              onPressed: () {
+                final n = int.tryParse(minimum.text) ?? 0;
+                final max = rule == BadgeRule.points ? 100000 : 1000;
+                if (name.text.trim().length < 3) {
+                  setState(() => error = 'Give the badge a name.');
+                } else if (n < 1 || n > max) {
+                  setState(() => error = 'The number must be from 1 to $max.');
+                } else {
+                  Navigator.pop(context, 'save');
+                }
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (result == null || !context.mounted) return;
+    if (result == 'delete') {
+      list.removeWhere((b) => b.id == old!.id);
+    } else {
+      final n = int.parse(minimum.text);
+      final badge = MissionBadge(
+        id: old?.id ?? 'b_${DateTime.now().millisecondsSinceEpoch}',
+        name: name.text.trim(),
+        icon: icon,
+        rule: rule,
+        minimum: n,
+        howTo: howTo.text.trim().isEmpty ? rule.howTo(n) : howTo.text.trim(),
+      );
+      final i = list.indexWhere((b) => b.id == badge.id);
+      i >= 0 ? list[i] = badge : list.add(badge);
+    }
+    await _save(
+      context,
+      list,
+      result == 'delete' ? 'Badge deleted.' : (old == null ? 'Badge added.' : 'Badge saved.'),
     );
   }
 }

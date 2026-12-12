@@ -466,4 +466,53 @@ void main() {
     expect(find.byType(AdminCollectionScreen), findsOneWidget);
     expect(find.textContaining('built-in collection'), findsOneWidget);
   });
+  test('badges an admin edits, adds or deletes change for users; earned ones stay', () async {
+    final u1 = await loggedIn('u1');
+    final original = u1.badges.length;
+    final cultural = u1.places.firstWhere((p) => p.category == GemCategory.cultural);
+    await u1.checkIn(cultural);
+
+    final a = await admin();
+    final edited = [
+      for (final b in u1.badgeDefinitions)
+        if (b.id != 'legend') b,
+      const MissionBadge(
+          id: 'b_1', name: 'First steps', icon: 'walk', rule: BadgeRule.allCheckIns, minimum: 1,
+          howTo: 'Check in at 1 places'),
+    ];
+    await a.saveConfig(u1.config.copyWith(badges: edited), what: 'badges');
+    await settle();
+    expect(u1.badges.length, original); // one deleted, one added
+    expect(u1.badges.any((b) => b.id == 'legend'), isFalse);
+    final added = u1.badges.singleWhere((b) => b.id == 'b_1');
+    expect(added.unlocked, isTrue); // already has a check-in
+
+    // Back to the code's badges.
+    await a.saveConfig(u1.config.copyWith(resetBadges: true), what: 'badges');
+    await settle();
+    expect(u1.badges.any((b) => b.id == 'legend'), isTrue);
+  });
+
+  testWidgets('Manage > Badges adds a badge with a picked icon', (tester) async {
+    await pumpAdmin(tester);
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Manage'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Badges'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add badge'));
+    await tester.pumpAndSettle();
+    expect(find.text('Icon: Miscellaneous'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Shutterbug');
+    await tester.tap(find.byTooltip('Photographer (camera)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Icon: Photographer (camera)'), findsOneWidget);
+    await tester.tap(find.text('Save'));
+    await tester.runAsync(settle);
+    await tester.pumpAndSettle();
+    final saved = adminStore.savedConfig.badges!.last;
+    expect(saved.name, 'Shutterbug');
+    expect(saved.icon, 'camera');
+    expect(saved.howTo, 'Check in at 3 places');
+    expect(find.text('Shutterbug'), findsOneWidget);
+  });
 }

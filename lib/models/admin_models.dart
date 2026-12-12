@@ -129,7 +129,12 @@ class CustomMission {
 /// App content admins can change without a new version of the app
 /// (`appConfig/content`). Empty means: use what's in the code.
 class AppConfig {
-  const AppConfig({this.missions = const {}, this.clues, this.customMissions = const []});
+  const AppConfig({
+    this.missions = const {},
+    this.clues,
+    this.customMissions = const [],
+    this.badges,
+  });
 
   /// Mission id -> new words and points.
   final Map<String, MissionOverride> missions;
@@ -140,16 +145,23 @@ class AppConfig {
   /// Missions admins added, after the ones in the code.
   final List<CustomMission> customMissions;
 
+  /// All badges as admins edited them (Admin > Manage > Badges), or null
+  /// to use the ones in the code.
+  final List<MissionBadge>? badges;
+
   AppConfig copyWith({
     Map<String, MissionOverride>? missions,
     List<MissionClue>? clues,
     bool resetClues = false,
     List<CustomMission>? customMissions,
+    List<MissionBadge>? badges,
+    bool resetBadges = false,
   }) =>
       AppConfig(
         missions: missions ?? this.missions,
         clues: resetClues ? null : (clues ?? this.clues),
         customMissions: customMissions ?? this.customMissions,
+        badges: resetBadges ? null : (badges ?? this.badges),
       );
 
   static const empty = AppConfig();

@@ -642,6 +642,18 @@ Map<String, dynamic> appConfigToMap(AppConfig c) => {
           for (final clue in c.clues!)
             {'clue': clue.clue, 'placeId': clue.placeId, 'radiusKm': clue.radiusKm},
         ],
+      if (c.badges != null)
+        'badges': [
+          for (final b in c.badges!)
+            {
+              'id': b.id,
+              'name': b.name,
+              'icon': b.icon,
+              'rule': b.rule.name,
+              'minimum': b.minimum,
+              'howTo': b.howTo,
+            },
+        ],
       'customMissions': [
         for (final m in c.customMissions)
           {
